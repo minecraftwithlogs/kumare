@@ -10,6 +10,9 @@ jobs:
     runs-on: windows-2022
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: refs/heads/main
+          persist-credentials: false
       - uses: jurplel/install-qt-action@v4
         with:
           version: '6.9.3'
