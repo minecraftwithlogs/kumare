@@ -1,0 +1,28 @@
+﻿Kumare dla Windows x64 • projekt Rust + Qt 6
+
+To kod źródłowy. Plik Kumare.exe powstanie po kompilacji na Windows.
+Program i lokalna kompilacja nie wymagają Pythona ani WSL.
+
+Budowanie na Windows 10/11 x64
+
+1. Rozpakuj cały katalog. Zainstaluj Rust stable x64 MSVC (1.90 lub nowszy)
+   oraz Visual Studio 2022 Build Tools z zestawem Desktop development with C++
+   i Windows SDK.
+2. Zainstaluj Qt 6.9 lub nowsze w wariancie MSVC 2022 64-bit, z Qt Quick,
+   Qt Quick Controls, Qt Quick Dialogs, Qt SVG, qmake i windeployqt.
+   Jeżeli instalacja jest poza C:\Qt, ustaw QTDIR na katalog msvc2022_64.
+3. Uruchom Build.cmd. Cargo pobierze zależności z crates.io.
+   Skrypt uruchomi testy, zbuduje aplikację i sprawdzi okno w izolowanym
+   katalogu. Logowanie Microsoft nie jest częścią automatycznego testu.
+4. Wyniki znajdują się w dist\Kumare\Kumare.exe i dist\Kumare-Rust-Windows-x64.zip.
+   Zachowaj cały folder z bibliotekami Qt. Samego EXE nie wystarczy przenieść.
+   Jeżeli lokalne zasady PowerShell blokują Build.ps1, użyj zatwierdzonego
+   środowiska do budowania lub wariantu GitHub Actions.
+
+Alternatywnie plik .github/workflows/windows.yml można uruchomić ręcznie
+w GitHub Actions, gdy zawartość tego katalogu stanowi główny poziom
+repozytorium. Wynik będzie dostępny w Artifacts po udanym teście.
+
+Kod backendu oraz punkt wejścia aplikacji są w backend/src.
+host/host.cpp łączy QML z procesami Rust przez Qt. Pliki widoków, grafik
+i moda Fabric są w ui. KumareStart.class przekazuje Javie argumenty sesji.

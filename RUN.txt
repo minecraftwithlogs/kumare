@@ -1,0 +1,14 @@
+﻿Kumare • Windows x64 • Rust i Qt 6
+
+Rozpakuj cały ZIP i otwórz Kumare.exe. Launcher zapisuje profile i ustawienia
+w %LOCALAPPDATA%\Kumare. Dane konta zabezpiecza system Windows przez DPAPI.
+Na tym samym komputerze korzysta z danych poprzedniej wersji Windows.
+
+Do Minecrafta 26.2 i 26.1.2 potrzebujesz Javy 25 x64, a do 1.21.11 Javy 21 x64.
+Możesz ustawić JAVA_25_HOME i JAVA_21_HOME na foldery instalacji Javy.
+Do pobierania plików potrzebny jest systemowy curl.exe i dostęp do internetu.
+Zaloguj się na konto Microsoft z dostępem do Minecraft Java Edition.
+Wpisuj kod urządzenia tylko na stronie Microsoft. Nie udostępniaj go innym.
+Launcher domyślnie używa publicznego ID mcauth3. Możesz podać własne ID.
+Właściciel aplikacji może widzieć informacje o logowaniach w panelu Microsoft.
+Pliki Minecrafta są pobierane przy pierwszym uruchomieniu gry.
