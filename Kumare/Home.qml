@@ -1,0 +1,325 @@
+import QtQuick
+import QtQuick.Controls as QQ
+
+Item {
+    id:home
+    required property var launcher
+    property alias backdrop:hero
+    property alias play:play
+    property alias versionButton:versionButton
+    property alias profileButton:profileButton
+    property alias picker:picker
+    readonly property string sessionTime:{
+        const t=launcher.currentSession?.seconds
+        if(t===undefined || t===null)return ""
+        const pad=n=>String(n).padStart(2,"0")
+        return (t>=3600?Math.floor(t/3600)+":":"")+pad(Math.floor(t/60)%60)+":"+pad(t%60)
+    }
+    readonly property real u: Math.min(width/753,height/492,1.45)
+    readonly property bool en:launcher.english
+    readonly property var profile:launcher.byKey(launcher.game)
+    readonly property string name:profile.custom?profile.title:(en?"No profile":"Bez profilu")
+    readonly property bool launching:launcher.task==="game"
+    onVisibleChanged:if (!visible) picker.close()
+    function choose(versions) {
+        if (launcher.busy) return
+        launcher.tap()
+        picker.versions=versions
+        picker.open()
+    }
+    Silk {
+        id:hero
+        width:parent.width;height:parent.height-167*home.u
+        launcher:home.launcher;corner:26*home.u
+        Reveal {target:hero;distance:9}
+    }
+    LiquidGlass {
+        id:launchCard
+        property bool dismissed:false
+        readonly property bool warning:launcher.crashed && !dismissed
+        Connections {
+            target:launcher
+            function onCurrentSessionChanged() {if(!launcher.crashed)launchCard.dismissed=false}
+            function onGameChanged() {launchCard.dismissed=false}
+        }
+        readonly property string step:launcher.launchStep
+        readonly property var assets:step.replace(/,/g,"").match(/(\d+)\s*\/\s*(\d+)/)
+        x:18*home.u;y:x;width:hero.width-2*x;height:59*home.u
+        opacity:home.launching || warning?1:0;visible:opacity>0
+        Behavior on opacity {NumberAnimation {duration:160}}
+        radius:15*home.u;denseGlass:true
+        transform:Translate {y:(launchCard.opacity-1)*12*home.u}
+        Glyph {
+            x:16*home.u;anchors.verticalCenter:parent.verticalCenter
+            text:home.launching?"deployed_code":"error_outline";font.pixelSize:24*home.u
+        }
+        Label {
+            x:54*home.u;width:viewLog.x-x-12
+            anchors.verticalCenter:parent.verticalCenter;font.pixelSize:14*home.u
+            text:home.launching?(launcher.localize(launchCard.step)||(home.en?"Starting Minecraft…":"Uruchamiam Minecrafta…")):
+                (home.en?"Minecraft exited with code ":"Minecraft zakończył działanie z kodem ")+(launcher.currentSession?.exit??"")
+        }
+        Rectangle {
+            visible:home.launching && !!launchCard.assets
+            anchors.bottom:parent.bottom;anchors.bottomMargin:9*home.u;x:54*home.u
+            width:parent.width-x-viewLog.width-28*home.u;height:2*home.u;radius:2;color:"#35ffffff"
+            Rectangle {
+                height:parent.height;radius:2;color:launcher.accent
+                width:launchCard.assets?parent.width*Number(launchCard.assets[1])/Number(launchCard.assets[2]):0
+                Behavior on width {NumberAnimation {duration:125}}
+            }
+        }
+        Action {
+            id:viewLog;anchors.right:parent.right;anchors.rightMargin:(dismiss.visible?53:10)*home.u;anchors.verticalCenter:parent.verticalCenter
+            text:home.en?"View logs":"Pokaż logi";iconName:"terminal";size:13
+            onClicked:launcher.navigate(2)
+        }
+        Action {
+            id:dismiss;visible:launchCard.warning && !home.launching
+            anchors.right:parent.right;anchors.rightMargin:6*home.u;anchors.verticalCenter:parent.verticalCenter
+            plain:true;iconName:"close";tip:home.en?"Dismiss":"Zamknij"
+            onClicked:launchCard.dismissed=true
+        }
+    }
+    LiquidGlass {
+        id:bar
+        Reveal {target:bar;delay:55;distance:12}
+        y:hero.height+14*home.u;width:parent.width;height:77*home.u
+        radius:20*home.u
+        Rectangle {x:profileButton.x+profileButton.width+3*home.u;height:36*home.u;width:1;color:"#333333";anchors.verticalCenter:parent.verticalCenter}
+    }
+    component Selector:QQ.AbstractButton {
+        id:selector
+        property bool rightSide:false
+        y:bar.y+7*home.u;height:bar.height-14*home.u
+        hoverEnabled:true;focusPolicy:Qt.StrongFocus;enabled:!launcher.busy
+        HoverHandler {cursorShape:Qt.PointingHandCursor}
+        background:LiquidGlass {
+            radius:14*home.u;hot:selector.hovered;down:selector.pressed;focused:selector.visualFocus
+            visible:hot || focused || down
+        }
+        contentItem:Item {
+            Glyph {
+                x:14*home.u;anchors.verticalCenter:parent.verticalCenter
+                text:selector.rightSide?"deployed_code":"folder_open";font.pixelSize:23*home.u;color:launcher.accent
+            }
+            Column {
+                x:50*home.u;width:parent.width-x-38*home.u;anchors.verticalCenter:parent.verticalCenter
+                Label {
+                    text:selector.rightSide?(home.en?"GAME VERSION":"WERSJA GRY"):(home.en?"PROFILE":"PROFIL")
+                    font.pixelSize:10*home.u;font.letterSpacing:1.05*home.u;color:"#acacac"
+                }
+                Label {
+                    width:parent.width;text:selector.text;font.pixelSize:16*home.u;font.weight:Font.DemiBold
+                    onTextChanged:if(visible && launcher.animate)changed.restart()
+                    NumberAnimation {id:changed;target:parent;property:"opacity";from:.2;to:1;duration:220}
+                }
+            }
+            Glyph {
+                anchors.right:parent.right;anchors.rightMargin:12*home.u;anchors.verticalCenter:parent.verticalCenter
+                text:"expand_more";font.pixelSize:21*home.u;color:"#bfbfbf"
+                rotation:picker.visible&&picker.versions===selector.rightSide?180:0
+                Behavior on rotation {NumberAnimation{duration:215;easing.type:Easing.OutCubic}}
+            }
+        }
+    }
+    Selector {
+        id:profileButton;x:7*home.u;width:(play.x-20*home.u)*.55
+        text:home.name;Accessible.name:(home.en?"Profile ":"Profil ")+text
+        onClicked:home.choose(false)
+    }
+    Selector {
+        id:versionButton;x:profileButton.x+profileButton.width+7*home.u
+        width:play.x-x-6*home.u;rightSide:true
+        text:launcher.version;Accessible.name:(home.en?"Game version ":"Wersja gry ")+text
+        onClicked:home.choose(true)
+    }
+    QQ.AbstractButton {
+        id:play
+        x:home.width-width-10*home.u;y:bar.y+10*home.u
+        width:204*home.u;height:bar.height-20*home.u
+        hoverEnabled:true;focusPolicy:Qt.StrongFocus
+        text:launcher.inGame?(home.en?"Live logs":"Logi na żywo"):
+            home.en?(launcher.player?"Play":"Sign in"):(launcher.player?"Graj":"Zaloguj")
+        Accessible.name:text
+        enabled:!launcher.busy && launcher.items.length>0
+        HoverHandler {cursorShape:Qt.PointingHandCursor}
+        Hint {visible:play.hovered;text:play.text+"  ·  Ctrl+Enter"}
+        scale:pressed?.965:hovered?1.025:1
+        Behavior on scale {NumberAnimation {duration:230;easing.type:Easing.OutBack}}
+        background:LiquidGlass {
+            radius:15*home.u;branded:true;hot:play.hovered;down:play.pressed;focused:play.visualFocus
+        }
+        contentItem:Row {
+            spacing:9*home.u
+            leftPadding:Math.max(0,(width-symbol.width-title.width-spacing)/2)
+            Glyph {
+                id:symbol;anchors.verticalCenter:parent.verticalCenter
+                text:home.launching?"progress_activity":launcher.inGame?"terminal":launcher.player?"play_arrow":"login"
+                font.variableAxes:({"FILL":1});font.pixelSize:26*home.u;color:"#121212"
+                RotationAnimator on rotation {running:home.launching&&home.visible;from:0;to:360;duration:900;loops:Animation.Infinite}
+                SequentialAnimation on scale {
+                    running:launcher.animate && home.visible && launcher.effects.pulse && play.enabled && !play.hovered
+                    loops:Animation.Infinite
+                    NumberAnimation {from:1;to:1.16;duration:750;easing.type:Easing.InOutSine}
+                    NumberAnimation {to:1;duration:750;easing.type:Easing.InOutSine}
+                }
+            }
+            Label {
+                id:title;anchors.verticalCenter:parent.verticalCenter
+                text:home.launching?(home.en?"Starting…":"Uruchamiam…"):play.text
+                font.pixelSize:17*home.u;font.weight:Font.DemiBold;color:"#101010"
+            }
+        }
+        onClicked:{launcher.tap();launcher.call("game")}
+    }
+    LiquidGlass {
+        id:footer
+        anchors.bottom:parent.bottom;width:parent.width;height:62*home.u;radius:18*home.u
+        Reveal {target:footer;delay:165;distance:9}
+        QQ.AbstractButton {
+            width:parent.width/3;height:parent.height;hoverEnabled:true
+            Accessible.name:home.en?"Account":"Konto"
+            HoverHandler {cursorShape:Qt.PointingHandCursor}
+            id:playerButton
+            background:LiquidGlass {
+                radius:footer.radius;hot:playerButton.hovered;focused:playerButton.visualFocus
+                visible:hot || focused
+            }
+            contentItem:Item {
+                PlayerFace {
+                    x:16*home.u;anchors.verticalCenter:parent.verticalCenter;width:40*home.u;height:width
+                    scale:playerButton.pressed?0.93:playerButton.hovered?1.09:1
+                    Behavior on scale {NumberAnimation {duration:235;easing.type:Easing.OutBack}}
+                    player:launcher.player;skin:launcher.look?.skin || ""
+                }
+                Column {
+                    x:69*home.u;anchors.verticalCenter:parent.verticalCenter;width:parent.width-x-10;spacing:2*home.u
+                    Label {width:parent.width;text:launcher.player||(home.en?"Sign in":"Zaloguj się");font.pixelSize:14*home.u;font.weight:Font.DemiBold}
+                    Label {text:home.en?"Microsoft account":"Konto Microsoft";font.pixelSize:11*home.u;color:"#adadad"}
+                }
+            }
+            onClicked:launcher.navigate(1)
+        }
+        Label {
+            anchors.centerIn:parent;font.pixelSize:14*home.u;font.weight:Font.DemiBold
+            text:launcher.inGame?(home.en?"Playing":"W grze")+(home.sessionTime?"   "+home.sessionTime:""):
+                 launcher.crashed&&!home.launching?(home.en?"Game stopped":"Gra przerwana"):home.launching?(home.en?"Starting…":"Uruchamiam…"):launcher.failed?(home.en?"Error":"Błąd"):
+                 launcher.player?(home.en?"Ready":"Gotowy"):(home.en?"Signed out":"Wylogowano")
+            color:"#eeeeee"
+            Rectangle {
+                visible:!launcher.crashed && !home.launching && (launcher.inGame || (!!launcher.player&&!launcher.failed))
+                anchors.right:parent.left;anchors.rightMargin:10*home.u;anchors.verticalCenter:parent.verticalCenter
+                width:6*home.u;height:width;radius:width/2;color:launcher.accent
+                Rectangle {
+                    anchors.centerIn:parent;width:parent.width*2.35;height:width;radius:width/2;color:Qt.alpha(launcher.accent,.19)
+                    SequentialAnimation on scale {
+                        running:launcher.animate&&visible&&!!launcher.player&&launcher.effects.pulse&&!launcher.inGame
+                        loops:Animation.Infinite
+                        NumberAnimation {from:0.76;to:1.28;duration:1300;easing.type:Easing.InOutSine}
+                        NumberAnimation {from:1.28;to:0.76;duration:1300;easing.type:Easing.InOutSine}
+                    }
+                }
+            }
+        }
+        Row {
+            anchors.horizontalCenter:parent.horizontalCenter;anchors.horizontalCenterOffset:footer.width/3
+            anchors.verticalCenter:parent.verticalCenter;spacing:9*home.u
+            Action {
+                width:48*home.u;height:40*home.u;plain:true;iconSize:21*home.u
+                iconName:"folder_open";tip:home.en?"Profile folder":"Folder profilu"
+                enabled:!!launcher.folderUrl && !launcher.busy
+                onClicked:Qt.openUrlExternally(launcher.folderUrl)
+            }
+            Action {
+                width:48*home.u;height:40*home.u;plain:true;iconSize:21*home.u
+                iconName:"extension";tip:home.en?"Profile mods (Ctrl+M)":"Mody profilu (Ctrl+M)"
+                enabled:!launcher.busy;onClicked:launcher.openMods()
+            }
+            Action {
+                width:48*home.u;height:40*home.u;plain:true;iconSize:21*home.u
+                iconName:"terminal";tip:home.en?"Live logs (Ctrl+L)":"Logi na żywo (Ctrl+L)"
+                onClicked:launcher.navigate(2)
+            }
+        }
+    }
+    QQ.Popup {
+        id:picker
+        property bool versions:true
+        readonly property var entries:versions?launcher.versions:
+            [{create:true,title:home.en?"+  New profile":"+  Nowy profil"}]
+            .concat(home.profile.custom?[launcher.byKey("geni:"+launcher.version)]:[])
+            .concat(launcher.items.filter(it=>it.custom))
+        width:Math.max(286*home.u,profileButton.width);height:Math.min(home.height*0.65,entries.length*58+16)
+        x:versions?versionButton.x:0;y:versionButton.y-height-7
+        padding:8;focus:true;modal:true
+        onOpened:{
+            contentItem.currentIndex=Math.max(0,entries.findIndex(it=>it.key===launcher.game))
+            contentItem.forceActiveFocus()
+        }
+        transformOrigin:Item.Bottom
+        enter:Transition {
+            NumberAnimation {property:"scale";from:0.9;to:1;duration:170;easing.type:Easing.OutCubic}
+            NumberAnimation {property:"opacity";from:0;to:1;duration:130}
+        }
+        exit:Transition {NumberAnimation {property:"opacity";to:0;duration:85}}
+        background:LiquidGlass {denseGlass:true;radius:14}
+        contentItem:ListView {
+            clip:true;model:picker.entries;boundsBehavior:Flickable.StopAtBounds
+            keyNavigationWraps:true
+            Keys.onReturnPressed:if(currentItem)currentItem.clicked()
+            Keys.onEnterPressed:if(currentItem)currentItem.clicked()
+            QQ.ScrollBar.vertical:QQ.ScrollBar {}
+            delegate:QQ.AbstractButton {
+                id:entry
+                required property var modelData
+                width:ListView.view.width;height:58;hoverEnabled:true
+                readonly property bool selected:modelData.key===launcher.game
+                text:modelData.create?modelData.title:picker.versions?modelData.key.split(":")[1]:
+                     modelData.custom?modelData.title+"   ·   "+modelData.key.split(":")[1]:(home.en?"No profile":"Bez profilu")
+                Accessible.name:text
+                HoverHandler {cursorShape:Qt.PointingHandCursor}
+                background:LiquidGlass {
+                    radius:10;hot:entry.hovered;focused:entry.ListView.isCurrentItem
+                    emphasized:entry.selected;visible:hot || focused || emphasized
+                }
+                contentItem:Item {
+                    Rectangle {
+                        x:10;width:36;height:36;radius:11;anchors.verticalCenter:parent.verticalCenter
+                        color:entry.modelData.create?launcher.accent:"#15ffffff"
+                        Glyph {
+                            anchors.centerIn:parent;font.pixelSize:21
+                            text:entry.modelData.create?"add":picker.versions?"deployed_code":entry.modelData.custom?"folder":"layers"
+                            color:entry.modelData.create?"#151515":"#dedede"
+                        }
+                    }
+                    Column {
+                        x:58;width:parent.width-x-(entry.modelData.custom?76:36);anchors.verticalCenter:parent.verticalCenter
+                        Label {
+                            width:parent.width;font.pixelSize:14;font.weight:Font.DemiBold
+                            text:entry.modelData.custom?entry.modelData.title:entry.modelData.create?(home.en?"New profile":"Nowy profil"):entry.text
+                        }
+                        Label {
+                            visible:!entry.modelData.create;width:parent.width;font.pixelSize:11;color:"#b0b0b0"
+                            text:entry.modelData.create?"":(picker.versions?"Java "+entry.modelData.major:entry.modelData.key.split(":")[1])+
+                                 "  ·  "+entry.modelData.ram+" GB RAM"+(launcher.sessions[entry.modelData.key]?.seconds!==undefined?(home.en?"  ·  Playing":"  ·  W grze"):"")
+                        }
+                    }
+                }
+                Glyph {anchors.right:parent.right;anchors.rightMargin:entry.modelData.custom?48:12;anchors.verticalCenter:parent.verticalCenter;visible:entry.selected;text:"check";font.pixelSize:19;color:launcher.accent}
+                Action {
+                    visible:!!entry.modelData.custom;plain:true
+                    anchors.right:parent.right;anchors.verticalCenter:parent.verticalCenter
+                    iconName:"edit";iconSize:18;tip:home.en?"Edit profile":"Edytuj profil"
+                    onClicked:{const it=entry.modelData;picker.close();launcher.editProfile(it)}
+                }
+                onClicked:{
+                    const it=modelData
+                    picker.close();launcher.tap()
+                    if(it.create) launcher.editProfile(null)
+                    else launcher.select(it)
+                }
+            }
+        }
+    }
+}
