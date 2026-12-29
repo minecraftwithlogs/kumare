@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 kumare contributors
+// SPDX-License-Identifier: Zlib
 import QtQuick
 import QtQuick.Controls as QQ
 
@@ -28,13 +30,13 @@ Item {
         picker.open()
     }
     Silk {
-        id:hero
+        id:hero; property QtObject motionhero: KumareMotion { target:hero; dx:0; dy:9; zoom:.018; lag:0;  }
         width:parent.width;height:parent.height-167*home.u
-        launcher:home.launcher;corner:26*home.u
+        launcher:home.launcher;corner:Math.round(30*home.u)
         Reveal {target:hero;distance:9}
     }
     LiquidGlass {
-        id:launchCard
+        id:launchCard; property QtObject motionlaunchCard: KumareMotion { target:launchCard; dx:0; dy:-12; zoom:.02; lag:0;  }
         property bool dismissed:false
         readonly property bool warning:launcher.crashed && !dismissed
         Connections {
@@ -53,7 +55,7 @@ Item {
             x:16*home.u;anchors.verticalCenter:parent.verticalCenter
             text:home.launching?"deployed_code":"error_outline";font.pixelSize:24*home.u
         }
-        Label {
+        KumareText {
             x:54*home.u;width:viewLog.x-x-12
             anchors.verticalCenter:parent.verticalCenter;font.pixelSize:14*home.u
             text:home.launching?(launcher.localize(launchCard.step)||(home.en?"Starting Minecraft…":"Uruchamiam Minecrafta…")):
@@ -69,12 +71,12 @@ Item {
                 Behavior on width {NumberAnimation {duration:125}}
             }
         }
-        Action {
+        KumareButton {
             id:viewLog;anchors.right:parent.right;anchors.rightMargin:(dismiss.visible?53:10)*home.u;anchors.verticalCenter:parent.verticalCenter
             text:home.en?"View logs":"Pokaż logi";iconName:"terminal";size:13
             onClicked:launcher.navigate(2)
         }
-        Action {
+        KumareButton {
             id:dismiss;visible:launchCard.warning && !home.launching
             anchors.right:parent.right;anchors.rightMargin:6*home.u;anchors.verticalCenter:parent.verticalCenter
             plain:true;iconName:"close";tip:home.en?"Dismiss":"Zamknij"
@@ -82,11 +84,11 @@ Item {
         }
     }
     LiquidGlass {
-        id:bar
+        id:bar; property QtObject motionbar: KumareMotion { target:bar; dx:0; dy:14; zoom:0; lag:30;  };frosted:true
         Reveal {target:bar;delay:55;distance:12}
         y:hero.height+14*home.u;width:parent.width;height:77*home.u
-        radius:20*home.u
-        Rectangle {x:profileButton.x+profileButton.width+3*home.u;height:36*home.u;width:1;color:"#333333";anchors.verticalCenter:parent.verticalCenter}
+        radius:Math.round(26*home.u)
+        Rectangle {x:profileButton.x+profileButton.width+3*home.u;height:36*home.u;width:1;color:"#20ffffff";anchors.verticalCenter:parent.verticalCenter}
     }
     component Selector:QQ.AbstractButton {
         id:selector
@@ -95,21 +97,21 @@ Item {
         hoverEnabled:true;focusPolicy:Qt.StrongFocus;enabled:!launcher.busy
         HoverHandler {cursorShape:Qt.PointingHandCursor}
         background:LiquidGlass {
-            radius:14*home.u;hot:selector.hovered;down:selector.pressed;focused:selector.visualFocus
+            subtle:true;radius:Math.round(18*home.u);hot:selector.hovered;down:selector.pressed;focused:selector.visualFocus
             visible:hot || focused || down
         }
         contentItem:Item {
             Glyph {
                 x:14*home.u;anchors.verticalCenter:parent.verticalCenter
-                text:selector.rightSide?"deployed_code":"folder_open";font.pixelSize:23*home.u;color:launcher.accent
+                text:selector.rightSide?"deployed_code":"folder_open";font.pixelSize:24*home.u;color:launcher.accent
             }
             Column {
                 x:50*home.u;width:parent.width-x-38*home.u;anchors.verticalCenter:parent.verticalCenter
-                Label {
+                KumareText {
                     text:selector.rightSide?(home.en?"GAME VERSION":"WERSJA GRY"):(home.en?"PROFILE":"PROFIL")
-                    font.pixelSize:10*home.u;font.letterSpacing:1.05*home.u;color:"#acacac"
+                    font.pixelSize:12*home.u;font.letterSpacing:.85*home.u;color:"#d1d1d8"
                 }
-                Label {
+                KumareText {
                     width:parent.width;text:selector.text;font.pixelSize:16*home.u;font.weight:Font.DemiBold
                     onTextChanged:if(visible && launcher.animate)changed.restart()
                     NumberAnimation {id:changed;target:parent;property:"opacity";from:.2;to:1;duration:220}
@@ -117,25 +119,25 @@ Item {
             }
             Glyph {
                 anchors.right:parent.right;anchors.rightMargin:12*home.u;anchors.verticalCenter:parent.verticalCenter
-                text:"expand_more";font.pixelSize:21*home.u;color:"#bfbfbf"
+                text:"expand_more";font.pixelSize:21*home.u;color:"#dedee5"
                 rotation:picker.visible&&picker.versions===selector.rightSide?180:0
                 Behavior on rotation {NumberAnimation{duration:215;easing.type:Easing.OutCubic}}
             }
         }
     }
     Selector {
-        id:profileButton;x:7*home.u;width:(play.x-20*home.u)*.55
+        id:profileButton; property QtObject motionprofileButton: KumareMotion { target:profileButton; dx:-12; dy:0; zoom:0; lag:50; watch:profileButton.text };x:7*home.u;width:(play.x-20*home.u)*.55
         text:home.name;Accessible.name:(home.en?"Profile ":"Profil ")+text
         onClicked:home.choose(false)
     }
     Selector {
-        id:versionButton;x:profileButton.x+profileButton.width+7*home.u
+        id:versionButton; property QtObject motionversionButton: KumareMotion { target:versionButton; dx:-8; dy:0; zoom:0; lag:70; watch:versionButton.text };x:profileButton.x+profileButton.width+7*home.u
         width:play.x-x-6*home.u;rightSide:true
-        text:launcher.version;Accessible.name:(home.en?"Game version ":"Wersja gry ")+text
+        text:launcher.version+"  ·  "+(launcher.picked.vanilla?"Vanilla":launcher.picked.loader==="forge"?"Forge":launcher.picked.loader==="fabric"?"Fabric":"kumare");Accessible.name:(home.en?"Game version ":"Wersja gry ")+text
         onClicked:home.choose(true)
     }
     QQ.AbstractButton {
-        id:play
+        id:play; property QtObject motionplay: KumareMotion { target:play; dx:12; dy:0; zoom:.045; lag:85; hot:play.hovered; lift:1.6; watch:play.text }
         x:home.width-width-10*home.u;y:bar.y+10*home.u
         width:204*home.u;height:bar.height-20*home.u
         hoverEnabled:true;focusPolicy:Qt.StrongFocus
@@ -148,7 +150,7 @@ Item {
         scale:pressed?.965:hovered?1.025:1
         Behavior on scale {NumberAnimation {duration:230;easing.type:Easing.OutBack}}
         background:LiquidGlass {
-            radius:15*home.u;branded:true;hot:play.hovered;down:play.pressed;focused:play.visualFocus
+            radius:Math.round(16*home.u);branded:true;hot:play.hovered;down:play.pressed;focused:play.visualFocus
         }
         contentItem:Row {
             spacing:9*home.u
@@ -165,25 +167,25 @@ Item {
                     NumberAnimation {to:1;duration:750;easing.type:Easing.InOutSine}
                 }
             }
-            Label {
+            KumareText {
                 id:title;anchors.verticalCenter:parent.verticalCenter
                 text:home.launching?(home.en?"Starting…":"Uruchamiam…"):play.text
-                font.pixelSize:17*home.u;font.weight:Font.DemiBold;color:"#101010"
+                font.pixelSize:18*home.u;font.weight:Font.DemiBold;color:"#101010"
             }
         }
         onClicked:{launcher.tap();launcher.call("game")}
     }
     LiquidGlass {
-        id:footer
-        anchors.bottom:parent.bottom;width:parent.width;height:62*home.u;radius:18*home.u
+        id:footer; property QtObject motionfooter: KumareMotion { target:footer; dx:0; dy:15; zoom:0; lag:95;  };frosted:true
+        anchors.bottom:parent.bottom;width:parent.width;height:62*home.u;radius:Math.round(23*home.u)
         Reveal {target:footer;delay:165;distance:9}
         QQ.AbstractButton {
             width:parent.width/3;height:parent.height;hoverEnabled:true
             Accessible.name:home.en?"Account":"Konto"
             HoverHandler {cursorShape:Qt.PointingHandCursor}
-            id:playerButton
+            id:playerButton; property QtObject motionplayerButton: KumareMotion { target:playerButton; dx:-9; dy:0; zoom:0; lag:115; hot:playerButton.hovered; shift:3 }
             background:LiquidGlass {
-                radius:footer.radius;hot:playerButton.hovered;focused:playerButton.visualFocus
+                subtle:true;radius:footer.radius;hot:playerButton.hovered;focused:playerButton.visualFocus
                 visible:hot || focused
             }
             contentItem:Item {
@@ -195,13 +197,13 @@ Item {
                 }
                 Column {
                     x:69*home.u;anchors.verticalCenter:parent.verticalCenter;width:parent.width-x-10;spacing:2*home.u
-                    Label {width:parent.width;text:launcher.player||(home.en?"Sign in":"Zaloguj się");font.pixelSize:14*home.u;font.weight:Font.DemiBold}
-                    Label {text:home.en?"Microsoft account":"Konto Microsoft";font.pixelSize:11*home.u;color:"#adadad"}
+                    KumareText {width:parent.width;text:launcher.player||(home.en?"Sign in":"Zaloguj się");font.pixelSize:14*home.u;font.weight:Font.DemiBold}
+                    KumareText {text:home.en?"Microsoft account":"Konto Microsoft";font.pixelSize:12*home.u;color:"#c9c9d1"}
                 }
             }
             onClicked:launcher.navigate(1)
         }
-        Label {
+        KumareText {
             anchors.centerIn:parent;font.pixelSize:14*home.u;font.weight:Font.DemiBold
             text:launcher.inGame?(home.en?"Playing":"W grze")+(home.sessionTime?"   "+home.sessionTime:""):
                  launcher.crashed&&!home.launching?(home.en?"Game stopped":"Gra przerwana"):home.launching?(home.en?"Starting…":"Uruchamiam…"):launcher.failed?(home.en?"Error":"Błąd"):
@@ -225,18 +227,18 @@ Item {
         Row {
             anchors.horizontalCenter:parent.horizontalCenter;anchors.horizontalCenterOffset:footer.width/3
             anchors.verticalCenter:parent.verticalCenter;spacing:9*home.u
-            Action {
+            KumareButton {
                 width:48*home.u;height:40*home.u;plain:true;iconSize:21*home.u
                 iconName:"folder_open";tip:home.en?"Profile folder":"Folder profilu"
                 enabled:!!launcher.folderUrl && !launcher.busy
                 onClicked:Qt.openUrlExternally(launcher.folderUrl)
             }
-            Action {
+            KumareButton {
                 width:48*home.u;height:40*home.u;plain:true;iconSize:21*home.u
                 iconName:"extension";tip:home.en?"Profile mods (Ctrl+M)":"Mody profilu (Ctrl+M)"
                 enabled:!launcher.busy;onClicked:launcher.openMods()
             }
-            Action {
+            KumareButton {
                 width:48*home.u;height:40*home.u;plain:true;iconSize:21*home.u
                 iconName:"terminal";tip:home.en?"Live logs (Ctrl+L)":"Logi na żywo (Ctrl+L)"
                 onClicked:launcher.navigate(2)
@@ -248,13 +250,15 @@ Item {
         property bool versions:true
         readonly property var entries:versions?launcher.versions:
             [{create:true,title:home.en?"+  New profile":"+  Nowy profil"}]
-            .concat(home.profile.custom?[launcher.byKey("geni:"+launcher.version)]:[])
+            .concat(home.profile.custom?[launcher.byKey("kumare:"+launcher.version)]:[])
             .concat(launcher.items.filter(it=>it.custom))
-        width:Math.max(286*home.u,profileButton.width);height:Math.min(home.height*0.65,entries.length*58+16)
+        width:Math.max((versions?342:286)*home.u,profileButton.width);height:Math.min(home.height*0.65,entries.length*58+16)
         x:versions?versionButton.x:0;y:versionButton.y-height-7
         padding:8;focus:true;modal:true
+        QQ.Overlay.modal:Frost {modal:true;corner:home.launcher.corner}
         onOpened:{
             contentItem.currentIndex=Math.max(0,entries.findIndex(it=>it.key===launcher.game))
+            contentItem.positionViewAtIndex(contentItem.currentIndex,ListView.Contain)
             contentItem.forceActiveFocus()
         }
         transformOrigin:Item.Bottom
@@ -265,13 +269,13 @@ Item {
         exit:Transition {NumberAnimation {property:"opacity";to:0;duration:85}}
         background:LiquidGlass {denseGlass:true;radius:14}
         contentItem:ListView {
+            QQ.ScrollBar.vertical:QQ.ScrollBar {policy:QQ.ScrollBar.AsNeeded;width:6}
             clip:true;model:picker.entries;boundsBehavior:Flickable.StopAtBounds
             keyNavigationWraps:true
             Keys.onReturnPressed:if(currentItem)currentItem.clicked()
             Keys.onEnterPressed:if(currentItem)currentItem.clicked()
-            QQ.ScrollBar.vertical:QQ.ScrollBar {}
             delegate:QQ.AbstractButton {
-                id:entry
+                id:entry; property QtObject motionentry: KumareMotion { target:entry; dx:-8; dy:0; zoom:.01; lag:0; hot:entry.hovered; shift:4 }
                 required property var modelData
                 width:ListView.view.width;height:58;hoverEnabled:true
                 readonly property bool selected:modelData.key===launcher.game
@@ -294,24 +298,31 @@ Item {
                         }
                     }
                     Column {
-                        x:58;width:parent.width-x-(entry.modelData.custom?76:36);anchors.verticalCenter:parent.verticalCenter
-                        Label {
+                        x:58;width:parent.width-x-(entry.modelData.custom || picker.versions?76:36);anchors.verticalCenter:parent.verticalCenter
+                        KumareText {
                             width:parent.width;font.pixelSize:14;font.weight:Font.DemiBold
                             text:entry.modelData.custom?entry.modelData.title:entry.modelData.create?(home.en?"New profile":"Nowy profil"):entry.text
                         }
-                        Label {
+                        KumareText {
                             visible:!entry.modelData.create;width:parent.width;font.pixelSize:11;color:"#b0b0b0"
-                            text:entry.modelData.create?"":(picker.versions?"Java "+entry.modelData.major:entry.modelData.key.split(":")[1])+
+                            text:entry.modelData.create?"":(picker.versions?(entry.modelData.vanilla?"Vanilla":"kumare")+"  ·  Java "+entry.modelData.major:entry.modelData.key.split(":")[1]+"  ·  "+(entry.modelData.loader||"kumare"))+
                                  "  ·  "+entry.modelData.ram+" GB RAM"+(launcher.sessions[entry.modelData.key]?.seconds!==undefined?(home.en?"  ·  Playing":"  ·  W grze"):"")
                         }
                     }
                 }
-                Glyph {anchors.right:parent.right;anchors.rightMargin:entry.modelData.custom?48:12;anchors.verticalCenter:parent.verticalCenter;visible:entry.selected;text:"check";font.pixelSize:19;color:launcher.accent}
-                Action {
-                    visible:!!entry.modelData.custom;plain:true
+                Glyph {anchors.right:parent.right;anchors.rightMargin:entry.modelData.custom || picker.versions?48:12;anchors.verticalCenter:parent.verticalCenter;visible:entry.selected;text:"check";font.pixelSize:19;color:launcher.accent}
+                KumareButton {
+                    visible:picker.versions || !!entry.modelData.custom;plain:true
                     anchors.right:parent.right;anchors.verticalCenter:parent.verticalCenter
-                    iconName:"edit";iconSize:18;tip:home.en?"Edit profile":"Edytuj profil"
-                    onClicked:{const it=entry.modelData;picker.close();launcher.editProfile(it)}
+                    iconName:picker.versions?"add":"edit";iconSize:19
+                    tip:picker.versions?(home.en?"New modded profile":"Nowy profil z modami"):(home.en?"Edit profile":"Edytuj profil")
+                    onClicked:{
+                        const it=entry.modelData
+                        const add=picker.versions
+                        picker.close()
+                        if(add)launcher.newModProfile(it.key.split(":")[1])
+                        else launcher.editProfile(it)
+                    }
                 }
                 onClicked:{
                     const it=modelData

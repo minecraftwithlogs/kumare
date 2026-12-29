@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 kumare contributors
+// SPDX-License-Identifier: Zlib
 import QtQuick
 import QtQuick.Controls as QQ
 
@@ -28,19 +30,17 @@ Item {
     MouseArea {
         anchors.fill:parent
         onPressed:launcher.startSystemMove()
-        onDoubleClicked:launcher.visibility===Window.Maximized?launcher.showNormal():launcher.showMaximized()
     }
     LiquidGlass {
-        anchors.fill:windowControls;anchors.margins:-3
+        frosted:true;anchors.fill:windowControls;anchors.margins:-3
         radius:17
     }
     Row {
         id:windowControls
         anchors.right:parent.right;anchors.rightMargin:17; y:13;spacing:2
-        Action {plain:true;iconName:"palette";ink:launcher.accent;tip:launcher.english?"Themes":"Motywy";onClicked:launcher.openThemes()}
-        Action {plain:true;iconName:"remove";tip:(launcher.english?"Minimize":"Minimalizuj");onClicked:launcher.showMinimized()}
-        Action {plain:true;iconName:launcher.visibility===Window.Maximized?"close_fullscreen":"open_in_full";iconSize:17;tip:launcher.visibility===Window.Maximized?(launcher.english?"Restore":"Przywróć"):(launcher.english?"Maximize":"Maksymalizuj");onClicked:launcher.visibility===Window.Maximized?launcher.showNormal():launcher.showMaximized()}
-        Action {plain:true;iconName:"close";tip:(launcher.english?"Close":"Zamknij");onClicked:Qt.quit()}
+        KumareButton {plain:true;iconName:"palette";ink:launcher.accent;tip:launcher.english?"Themes":"Motywy";onClicked:launcher.openThemes()}
+        KumareButton {plain:true;iconName:"remove";tip:(launcher.english?"Minimize":"Minimalizuj");onClicked:launcher.showMinimized()}
+        KumareButton {plain:true;iconName:"close";tip:(launcher.english?"Close":"Zamknij");onClicked:Qt.quit()}
     }
     component Field: QQ.AbstractButton {
         id: field
@@ -61,7 +61,7 @@ Item {
         }
         contentItem:Item {
             Glyph {x:18;text:field.symbol;font.pixelSize:21;color:field.tint;anchors.verticalCenter:parent.verticalCenter}
-            Label {
+            KumareText {
                 x:53;width:parent.width-x-44;anchors.verticalCenter:parent.verticalCenter
                 text:field.text
                 font.pixelSize:field.highlighted?Math.round(25*login.unit):login.compact?14:15
@@ -81,11 +81,28 @@ Item {
             height:Math.round(716*login.unit)
             anchors.centerIn:parent
             Column {
-                id:wordmark
+                id:wordmark; property QtObject motionwordmark: KumareMotion { target:wordmark; dx:0; dy:-14; zoom:.045; lag:0;  }
                 y:38*login.unit;width:parent.width;spacing:4*login.unit
                 Reveal {target:wordmark}
-                Emblem {anchors.horizontalCenter:parent.horizontalCenter;width:78*login.unit;height:width}
-                Label {
+                Item {
+                    anchors.horizontalCenter:parent.horizontalCenter;width:78*login.unit;height:width
+                    Rectangle {
+                        anchors.centerIn:parent;width:parent.width*.80;height:width;radius:width*.29
+                        border.color:Qt.alpha(launcher.accent,.32)
+                        gradient:Gradient {
+                            GradientStop {position:0;color:Qt.alpha(launcher.accent,.19)}
+                            GradientStop {position:1;color:Qt.alpha(launcher.accent,.025)}
+                        }
+                        KeMark { anchors.centerIn:parent; width:parent.width*.83; height:width; ink:launcher.accent
+                            NumberAnimation on rotation {
+                                from:-28;to:0;duration:launcher.effects.motionMode===2?260:550
+                                running:launcher.effects.motionMode!==0
+                                easing.type:Easing.OutBack
+                            }
+                        }
+                    }
+                }
+                KumareText {
                     width:parent.width;horizontalAlignment:Text.AlignHCenter
                     text:login.signing?(launcher.english?"Sign-in code":"Kod logowania"):
                          (launcher.english?"Sign in":"Zaloguj się")
@@ -94,22 +111,22 @@ Item {
                 }
             }
             Column {
-                id:guidance
+                id:guidance; property QtObject motionguidance: KumareMotion { target:guidance; dx:-14; dy:0; zoom:0; lag:45;  }
                 Reveal {target:guidance;delay:50}
                 y:182*login.unit;width:parent.width;spacing:4*login.unit
-                Label {
+                KumareText {
                     width:parent.width;horizontalAlignment:Text.AlignHCenter;color:"#cdcdcd"
                     font.pixelSize:Math.round(16*login.unit)
                     text:login.codeReady?(launcher.english?"Enter your code at":"Wpisz kod na stronie"):login.signing?(launcher.english?"Connecting to Microsoft…":"Łączenie z Microsoft…"):login.reconnect?(launcher.english?"Reconnect your Microsoft account":"Połącz ponownie konto Microsoft"):(launcher.english?"Use your Microsoft account":"Użyj konta Microsoft")
                 }
-                Label {
+                KumareText {
                     width:parent.width;horizontalAlignment:Text.AlignHCenter;color:login.codeReady?launcher.accent:"#b2b2b2"
                     font.pixelSize:Math.round(16*login.unit)
                     text:login.codeReady?launcher.verificationUri.replace("https://",""):login.signing?"":(launcher.english?"to launch Minecraft":"i uruchom Minecrafta")
                 }
             }
             Item {
-                id:form
+                id:form; property QtObject motionform: KumareMotion { target:form; dx:0; dy:14; zoom:.01; lag:65;  }
                 Reveal {target:form;delay:110}
                 width:Math.min(parent.width,382*login.unit)
                 anchors.horizontalCenter:parent.horizontalCenter
@@ -122,7 +139,7 @@ Item {
                     onClicked:launcher.page=1
                 }
                 Field {
-                    id:copyButton
+                    id:copyButton; property QtObject motioncopyButton: KumareMotion { target:copyButton; dx:0; dy:8; zoom:.04; lag:85;  }
                     highlighted:login.codeReady
                     tint:highlighted?launcher.accent:"#c3c3c3"
                     y:(login.signing?0:77)*login.unit
@@ -153,7 +170,7 @@ Item {
                     }
                     Timer {id:copied;interval:1600}
                 }
-                Label {
+                KumareText {
                     visible:login.codeReady
                     id:copyHint
                     Reveal {target:copyHint;distance:5;delay:75}
@@ -163,7 +180,7 @@ Item {
                          (launcher.english?"Click the code to copy it":"Kliknij kod, aby go skopiować")
                 }
                 QQ.AbstractButton {
-                    id:remember
+                    id:remember; property QtObject motionremember: KumareMotion { target:remember; dx:-9; dy:0; zoom:0; lag:95; hot:remember.hovered; shift:3 }
                     y:151*login.unit;x:9;width:parent.width-18;height:32*login.unit
                     visible:!login.signing&&!login.reconnect
                     enabled:!launcher.busy;hoverEnabled:true;focusPolicy:Qt.StrongFocus
@@ -184,18 +201,18 @@ Item {
                                 Behavior on scale {NumberAnimation {duration:220;easing.type:Easing.OutBack}}
                                 text:"check";anchors.centerIn:parent;font.pixelSize:17*login.unit;color:"#121212"}
                         }
-                        Label {text:(launcher.english?"Remember me":"Zapamiętaj mnie");color:"#cdcdcd";font.pixelSize:login.compact?13:14;anchors.verticalCenter:parent.verticalCenter}
+                        KumareText {text:(launcher.english?"Remember me":"Zapamiętaj mnie");color:"#cdcdcd";font.pixelSize:login.compact?13:14;anchors.verticalCenter:parent.verticalCenter}
                     }
                 }
-                Label {
+                KumareText {
                     y:(login.signing?128:151)*login.unit;width:parent.width;height:32*login.unit
                     visible:login.signing||login.reconnect
                     color:"#d6d6d6";font.pixelSize:login.compact?12:14;horizontalAlignment:Text.AlignHCenter
                     text:login.codeReady?(launcher.english?"Code expires in ":"Kod ważny przez ")+Math.floor(launcher.remaining/60)+":"+String(launcher.remaining%60).padStart(2,"0"):
                          login.signing||launcher.busy?(launcher.english?"Waiting for Microsoft…":"Czekam na odpowiedź Microsoft…"):(launcher.english?"This device remembers your account":"Konto jest zapamiętane na tym komputerze")
                 }
-                Action {
-                    id:primary
+                KumareButton {
+                    id:primary; property QtObject motionprimary: KumareMotion { target:primary; dx:0; dy:11; zoom:.04; lag:115;  }
                     Behavior on y {NumberAnimation {duration:270;easing.type:Easing.OutCubic}}
                     y:(login.signing?178:203)*login.unit;width:parent.width;height:56*login.unit
                     brand:true;ink:"#121212";size:Math.round(17*login.unit)
@@ -213,26 +230,26 @@ Item {
                         else login.signIn()
                     }
                 }
-                Label {
+                KumareText {
                     y:primary.y+primary.height+15*login.unit;width:parent.width;horizontalAlignment:Text.AlignHCenter
                     text:login.signing?(launcher.english?"Keep your code private.":"Nie udostępniaj kodu innym osobom."):login.reconnect?"":launcher.customApp?(launcher.english?"Signing in with your own Microsoft app":"Logowanie przez własną aplikację Microsoft"):(launcher.english?"Device code sign-in via mcauth3":"Logowanie kodem urządzenia przez mcauth3")
-                    color:"#a8a8a8";font.pixelSize:login.compact?10:11
+                    color:"#c5c5ce";font.pixelSize:login.compact?11:12
                 }
             }
         }
-        Label {
+        KumareText {
             x:30;anchors.bottom:parent.bottom;anchors.bottomMargin:login.compact?23:30
             text:"© kumare";color:"#afafaf";font.pixelSize:12;font.weight:Font.DemiBold
         }
-        Action {
+        KumareButton {
             plain:true;size:13
             x:125;anchors.bottom:parent.bottom;anchors.bottomMargin:login.compact?10:18
             text:launcher.english?"EN":"PL"
             tip:launcher.english?"Polski":"English"
             onClicked:launcher.english=!launcher.english
         }
-        Action {
-            id:cancel
+        KumareButton {
+            id:cancel; property QtObject motioncancel: KumareMotion { target:cancel; dx:0; dy:9; zoom:0; lag:135;  }
             anchors.right:parent.right;anchors.rightMargin:16
             anchors.bottom:parent.bottom;anchors.bottomMargin:login.compact?10:18
             plain:true;size:13;ink:"#cfcfcf"

@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 kumare contributors
+// SPDX-License-Identifier: Zlib
 import QtQuick
 
 Column {

@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 kumare contributors
+// SPDX-License-Identifier: Zlib
 use super::*;
 pub fn options(dir: &Path, v: &str, preset: &str, change: &[V]) -> Result<V> {
     let path = dir.join("options.txt");
@@ -7,7 +9,7 @@ pub fn options(dir: &Path, v: &str, preset: &str, change: &[V]) -> Result<V> {
     );
     let original = if path.exists() { Some(fs::read_to_string(&path)?) } else { None };
     let mut opts = json!(
-        { "version" : match v { "26.2" => "4903", "26.1.2" => "4790", _ => "4671" },
+        { "version" : releases::metadata(v).context(UNKNOWN)?.2,
         "lang" : "pl_pl" }
     );
     for line in original.as_deref().unwrap_or("").lines() {
@@ -76,7 +78,7 @@ pub fn options(dir: &Path, v: &str, preset: &str, change: &[V]) -> Result<V> {
         opts[k] = change[1].clone();
     }
     if !change.is_empty() || !preset.is_empty() {
-        let backup = dir.join("options.before-geni.txt");
+        let backup = dir.join("options.before-kumare.txt");
         if let Some(old) = original {
             if !backup.exists() {
                 write(&backup, old)?

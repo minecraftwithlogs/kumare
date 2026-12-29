@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 kumare contributors
+// SPDX-License-Identifier: Zlib
 import QtQuick
 
 // Translate messages at the bridge boundary. Keep account, profile and file names intact.
@@ -15,7 +17,11 @@ QtObject {
         "Nierozpoznany serwer plików gry.":"Unknown game file server.",
         "Nie udało się odnowić sesji. Spróbuj ponownie.":"Could not refresh the session. Try again.",
         "Wybierz bieżący profil kumare.":"Select the current kumare profile.",
-        "Wybierz profil z Fabric, aby zobaczyć mody.":"Choose a Fabric profile to view mods.",
+        "Wybierz profil Fabric lub Forge, aby zobaczyć mody.":"Choose a Fabric or Forge profile to view mods.",
+        "Wybierz mod Forge z plikiem META-INF/mods.toml.":"Choose a Forge mod containing META-INF/mods.toml.",
+        "Brak wydania Forge dla tej wersji.":"Forge is unavailable for this version.",
+        "Nieprawidłowa suma kontrolna instalatora Forge.":"Forge installer checksum mismatch.",
+        "Brak sumy kontrolnej mapowań Fabric.":"Missing Fabric mapping checksum.",
         "Zmiana modów jest dostępna w profilach kumare.":"Choose a kumare profile to manage mods.",
         "Wybierz profil kumare i tryb grafiki.":"Choose a kumare profile and a graphics preset.",
         "Nieprawidłowe ustawienia gry.":"Invalid game settings.",
@@ -90,11 +96,18 @@ QtObject {
                    .replace(/^Błąd podczas sprawdzania Javy\. /,"Java check failed. ")
                    .replace(/^Mod wymaga Fabric Loader (.*)\. Ten profil ma wersję /,"Mod requires Fabric Loader $1. This profile uses ")
                    .replace(/^Mod wymaga Minecraft (.*)\. Wybrany profil ma wersję /,"Mod requires Minecraft $1. This profile uses ")
+                   .replace(/^Sprawdzam Forge /,"Checking Forge ")
+                   .replace(/^Instaluję Forge /,"Installing Forge ")
+                   .replace(/^Błąd instalacji Forge. Sprawdź /,"Forge installation failed. Check ")
+                   .replace(/^Mod Forge wymaga Minecraft (.*)\. Profil ma wersję /,"Forge mod requires Minecraft $1. This profile uses ")
                    .replace(/^Sprawdzam zasoby/,"Checking assets")
                    .replace(/^Sprawdzam Javę (\d+) z klientem Minecraft/,"Checking Java $1 and Minecraft")
                    .replace(/^Przygotowuję Javę (\d+) i Minecraft/,"Preparing Java $1 and Minecraft")
                    .replace(/^Uruchamiam Minecraft/,"Launching Minecraft")
                    .replace(/^Minecraft zakończył działanie. Sprawdź /,"Minecraft exited. Check ")
+                   .replace(/^Przygotowuję kumare.jar/,"Preparing kumare.jar")
+                   .replace(/^Zainstalowano kumare.jar/,"Installed kumare.jar")
+                   .replace(/^Konflikt z własną wersją moda (.*)\. Wyłącz ją przed dodaniem kumare\./,"Disable your copy of $1 before installing kumare.")
                    .replace(/^Pobieram /,"Downloading ")
                    .replace(/^Nie udało się pobrać (.*)\. Sprawdź połączenie i spróbuj ponownie\./,"Could not download $1. Check your connection and retry.")
                    .replace(/^Najpierw dodaj wymagane mody/,"Add required mods first")

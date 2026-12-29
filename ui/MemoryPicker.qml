@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 kumare contributors
+// SPDX-License-Identifier: Zlib
 import QtQuick
 
 Row {
@@ -8,7 +10,7 @@ Row {
     height:38
     Repeater {
         model:[2,4,6,8,12,16]
-        Action {
+        KumareButton {
             required property int modelData
             width:(row.width-row.spacing*5)/6;height:row.height
             brand:row.current===modelData

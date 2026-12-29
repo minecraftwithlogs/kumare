@@ -1,7 +1,8 @@
+// SPDX-FileCopyrightText: 2026 kumare contributors
+// SPDX-License-Identifier: Zlib
 use super::*;
 fn core(name: &str) -> bool {
-    name == "geni-launcher.jar"
-        || entries(&PACKS).any(|(_, p)| p["fabric-api"]["file"] == name)
+    name == "kumare.jar" || name == "kumare-launcher.jar"
 }
 fn files(dir: &Path) -> Result<Vec<PathBuf>> {
     let mut paths = Vec::new();
@@ -40,8 +41,23 @@ fn parse(j: &Jar) -> Option<V> {
             serde_json::from_slice(&buf).ok()
         })
 }
-pub fn meta(p: &Path) -> V {
-    let data = Jar::open(p).and_then(|j| parse(&j)).unwrap_or_default();
+fn descriptor(j: &Jar, kind: &str) -> Option<V> {
+    if kind != "forge" { return parse(j); }
+    let bytes = j.get("META-INF/mods.toml", 256 << 10)?;
+    let doc: V = toml::from_str(std::str::from_utf8(&bytes).ok()?).ok()?;
+    let item = doc.get("mods")?.get(0)?;
+    let id = item.get("modId")?.as_str()?;
+    let ver = s(&item["version"]);
+    let mut mc = "";
+    for dep in arr(&doc["dependencies"][id]) {
+        if dep["modId"] == "minecraft" { mc = s(&dep["versionRange"]); }
+    }
+    Some(json!({"id":id, "name":item["displayName"], "description":item["description"],
+        "version":if ver.starts_with("${"){""}else{ver}, "icon":item["logoFile"], "minecraft":mc}))
+}
+pub fn meta(p: &Path) -> V { metadata(p, "fabric") }
+fn metadata(p: &Path, kind: &str) -> V {
+    let data = Jar::open(p).and_then(|j| descriptor(&j, kind)).unwrap_or_default();
     let id = s(&data["id"]);
     if (2..=64).contains(&id.len()) && id.as_bytes()[0].is_ascii_lowercase()
         && id
@@ -53,10 +69,7 @@ pub fn meta(p: &Path) -> V {
         V::Null
     }
 }
-pub fn has(dir: &Path, ids: &[&str]) -> Result<bool> {
-    Ok(files(dir)?.iter().any(|p| ids.contains(&s(&meta(p)["id"]))))
-}
-pub fn list(dir: &Path, managed: bool) -> Result<Vec<V>> {
+pub fn list(dir: &Path, managed: bool, kind: &str) -> Result<Vec<V>> {
     let mut result = vec![];
     for p in files(dir)? {
         let file = p.file_name().unwrap().to_string_lossy();
@@ -70,10 +83,11 @@ pub fn list(dir: &Path, managed: bool) -> Result<Vec<V>> {
         );
         if managed {
             item["enabled"] = json!(enabled);
-            item["locked"] = json!(core(& file));
+            item["locked"] = json!(core(file.trim_end_matches(".disabled")));
         }
         if let Some(j) = Jar::open(&p) {
-            if let Some(m) = parse(&j) {
+            if let Some(m) = descriptor(&j,kind) {
+                item["id"]=m["id"].clone();
                 let mut name = s(&m["name"]);
                 if name.is_empty() {
                     name = s(&m["id"]);
@@ -140,13 +154,20 @@ fn accepts(rule: &V, version: &str) -> bool {
             }
         })
 }
-fn active(dir: &Path) -> Result<V> {
+fn active(dir: &Path, kind: &str) -> Result<V> {
     let mut all = json!({});
     for path in files(dir)? {
         if path.extension().is_some_and(|x| x == "jar") {
-            let m = meta(&path);
+            let m = metadata(&path,kind);
             if !m.is_null() {
                 let id = s(&m["id"]).to_owned();
+                if id == "kumare" && m["custom"]["kumare:pack"].is_string() {
+                    for (module, _) in entries(&m["depends"]) {
+                        if !matches!(module.as_str(),"minecraft"|"fabricloader") {
+                            all[module]=json!({"id":module});
+                        }
+                    }
+                }
                 all[id] = m;
             }
         }
@@ -154,7 +175,23 @@ fn active(dir: &Path) -> Result<V> {
     Ok(all)
 }
 const BAD: &str = "Wybierz kliencki mod Fabric z plikiem fabric.mod.json.";
-fn check(v: &str, m: &V, all: &V) -> Result<()> {
+fn forge_range(rule: &str, v: &str) -> bool {
+    let rule = rule.trim();
+    if rule.len()<3 || !rule.starts_with(['[','(']) || !rule.ends_with([']',')']) { return true; }
+    let inner=&rule[1..rule.len()-1];
+    let Some((lo,hi))=inner.split_once(',') else {return inner==v};
+    let lo=lo.trim();
+    let hi=hi.trim();
+    (lo.is_empty() || accepts(&json!(format!("{}{lo}",if rule.starts_with('['){">="}else{">"})),v))
+    && (hi.is_empty() || accepts(&json!(format!("{}{hi}",if rule.ends_with(']'){"<="}else{"<"})),v))
+}
+fn check(v: &str, m: &V, all: &V, kind: &str) -> Result<()> {
+    if kind=="forge" {
+        ensure!(!m.is_null(), "Wybierz mod Forge z plikiem META-INF/mods.toml.");
+        let rule=s(&m["minecraft"]);
+        ensure!(forge_range(rule,v), "Mod Forge wymaga Minecraft {rule}. Profil ma wersję {v}.");
+        return Ok(());
+    }
     ensure!(! m.is_null() && m["environment"] != "server", BAD);
     let deps = &m["depends"];
     ensure!(
@@ -208,11 +245,11 @@ fn check(v: &str, m: &V, all: &V) -> Result<()> {
     );
     Ok(())
 }
-pub fn toggle(dir: &Path, v: &str, name: &str) -> Result<String> {
+pub fn toggle(dir: &Path, v: &str, name: &str, kind: &str) -> Result<String> {
     let bare = name.strip_suffix(".disabled").unwrap_or(name);
     ensure!(
-        bare.ends_with(".jar") &&! name.contains(['/', '\\', ':']) &&! name.starts_with('.') &&!
-        core(bare), "Tego pliku nie można przełączyć."
+        bare.ends_with(".jar") &&! name.contains(['/', '\\', ':']) &&! name.starts_with('.') &&
+        !core(bare), "Tego pliku nie można przełączyć."
     );
     let path = dir.join(name);
     let enable = bare != name;
@@ -221,21 +258,21 @@ pub fn toggle(dir: &Path, v: &str, name: &str) -> Result<String> {
     );
     let dst = if enable { dir.join(bare) } else { dir.join(format!("{name}.disabled")) };
     ensure!(! dst.exists() &&! dst.is_symlink(), "W folderze są dwie kopie moda.");
-    let m = meta(&path);
+    let m = metadata(&path,kind);
     let id = s(&m["id"]);
     if enable {
-        let all = active(dir)?;
+        let all = active(dir,kind)?;
         ensure!(all[id].is_null(), "Mod {id} jest już aktywny w tym profilu.");
-        check(v, &m, &all)?
-    } else if !id.is_empty() {
+        check(v, &m, &all, kind)?
+    } else if kind!="forge" && !id.is_empty() {
         ensure!(
-            id != "cloth-config" ||! ["modmenu", "appleskin"].iter().all(| k | dir
+            kind != "kumare" || id != "cloth-config" ||! ["modmenu", "appleskin"].iter().all(| k | dir
             .join(s(& PACKS[v] [* k] ["file"])).is_file()),
             "Najpierw wyłącz AppleSkin lub Mod Menu."
         );
         for other in files(dir)? {
             if other != path && other.extension().unwrap() == "jar"
-                && meta(&other)["depends"].get(id).is_some()
+                && (meta(&other)["depends"].get(id).is_some() || (id=="fabric-api" && entries(&meta(&other)["depends"]).any(|(k,_)|k.starts_with("fabric-"))))
             {
                 bail!(
                     "Najpierw wyłącz {}.", other.file_name().unwrap().to_string_lossy()
@@ -281,17 +318,17 @@ fn local(uri: &str) -> Result<PathBuf> {
     );
     Ok(p)
 }
-pub fn add(dir: &Path, v: &str, uris: &V) -> Result<String> {
+pub fn add(dir: &Path, v: &str, uris: &V, kind: &str) -> Result<String> {
     let uris = if uris.is_string() { std::slice::from_ref(uris) } else { arr(uris) };
     ensure!(! uris.is_empty(), LOCAL);
-    let mut all = active(dir)?;
+    let mut all = active(dir,kind)?;
     let work = tempfile::tempdir_in(dir)?;
     let mut pending = vec![];
     for u in uris {
         let src = local(s(u))?;
         let name = format!("{}.jar", src.file_stem().unwrap().to_string_lossy());
         ensure!(
-            ! core(& name) &&! entries(& PACKS[v]).any(| (_, m) | m["file"] == name),
+            !core(&name),
             "Ten plik należy do paczki kumare."
         );
         let dst = dir.join(&name);
@@ -308,15 +345,17 @@ pub fn add(dir: &Path, v: &str, uris: &V) -> Result<String> {
             std::io::copy(& mut input,& mut File::create_new(& temp) ?) ?<= 256 << 20,
             LOCAL
         );
-        let data = meta(&temp);
-        ensure!(! data.is_null(), BAD);
+        let data = metadata(&temp,kind);
+        if kind=="forge" {
+            ensure!(!data.is_null(),"Wybierz mod Forge z plikiem META-INF/mods.toml.");
+        } else { ensure!(!data.is_null(), BAD); }
         let id = s(&data["id"]).to_string();
         ensure!(all[& id].is_null(), "Mod {id} jest już aktywny w tym profilu.");
         all[&id] = data;
         pending.push((temp, dst, id));
     }
     for (_, _, id) in &pending {
-        check(v, &all[id], &all)?
+        check(v, &all[id], &all, kind)?
     }
     for (i, (tmp, dst, _)) in pending.iter().enumerate() {
         if let Err(err) = fs::hard_link(tmp, dst) {
@@ -335,6 +374,9 @@ pub fn add(dir: &Path, v: &str, uris: &V) -> Result<String> {
 }
 #[test]
 fn ranges() {
+    assert!(forge_range("[1.21.1,1.22)", "1.21.11"));
+    assert!(!forge_range("[1.21.1,1.22)", "26.4"));
+    assert!(!forge_range("[26.4]", "26.3"));
     assert!(accepts(& json!([">=26.1 <26.3", "1.21.x"]), "26.2"));
     assert!(! accepts(& json!("~1.21.1"), "1.22.1"))
 }

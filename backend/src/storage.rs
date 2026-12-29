@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 kumare contributors
+// SPDX-License-Identifier: Zlib
 use super::*;
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use sha2::Digest;
@@ -53,13 +55,13 @@ impl Jar {
 
 #[test]
 fn bundled_metadata() {
-    for version in ["1.21.11","26.1.2","26.2"] {
-        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("../ui/ingame/dist/geni-{version}.jar"));
+    for version in ["1.21.9", "1.21.10", "1.21.11", "26.1", "26.1.1", "26.1.2", "26.2", "26.3"] {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("../ui/ingame/dist/kumare-{version}.jar"));
         let jar = Jar::open(&path).expect("bundled Fabric mod");
         let body = jar.get("fabric.mod.json",131072).expect("Fabric metadata");
         let meta: V = serde_json::from_slice(&body).unwrap();
-        assert_eq!(meta["id"], "geni_launcher");
-        assert_eq!(meta["version"], format!("2.19.0+{version}"));
+        assert_eq!(meta["id"], "kumare_launcher");
+        assert_eq!(meta["version"], format!("2.19.1+{version}"));
         assert!(jar.get("fabric.mod.json",2).is_none());
     }
 }

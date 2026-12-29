@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 kumare contributors
+// SPDX-License-Identifier: Zlib
 import QtQuick
 
 // Reuse the game's articulated flight atlas. Only the narrow sky band needs repainting.

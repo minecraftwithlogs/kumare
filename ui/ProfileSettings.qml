@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 kumare contributors
+// SPDX-License-Identifier: Zlib
 import QtQuick
 
 Item {
@@ -5,60 +7,66 @@ Item {
     required property var launcher
     readonly property bool en:launcher.english
     property alias verify:repair
-    component Section:LiquidGlass {
-        radius:19
-    }
-    component Heading:Row {
-        property string symbol
-        property string title
-        spacing:8
-        Glyph {text:parent.symbol;color:launcher.accent;font.pixelSize:20;anchors.verticalCenter:parent.verticalCenter}
-        Label {text:parent.title;font.weight:Font.DemiBold;font.pixelSize:14}
-    }
-    Section {
-        Reveal {target:summary;delay:0;distance:10}
-        id:summary;width:parent.width;height:84
-        Rectangle {
-            x:16;anchors.verticalCenter:parent.verticalCenter;color:Qt.alpha(launcher.accent,.14);radius:13;width:46;height:46
-            Glyph {anchors.centerIn:parent;text:"sports_esports";font.pixelSize:26;color:launcher.accent}
-        }
+    implicitHeight:summary.height+memory.height+10+(core.visible?62:0)
+    Item {
+        id:core; property QtObject motioncore: KumareMotion { target:core; dx:0; dy:12; zoom:0; lag:120;  };y:memory.y+memory.height+6;width:parent.width;height:54
+        visible:launcher.menuSupported && ["kumare","fabric"].includes(launcher.picked.loader)
         Column {
-            x:77;anchors.verticalCenter:parent.verticalCenter;width:actions.x-x-10
-            Label {
-                width:parent.width;font.pixelSize:17;font.weight:Font.DemiBold
-                text:launcher.picked.custom?launcher.picked.title:"Minecraft Java Edition"
-            }
-            Label {text:launcher.version+"  ·  Fabric  ·  Java "+(launcher.picked.major||"");color:"#bfbfbf";font.pixelSize:13}
+            anchors.verticalCenter:parent.verticalCenter
+            KumareText {text:panel.en?"Kumare menu":"Menu Kumare";font.pixelSize:14}
+            KumareText {text:panel.en?"Intro, backgrounds and in-game menus":"Intro, tapety i menu w grze";font.pixelSize:11;color:"#a2a4ad"}
         }
         Row {
-            id:actions;anchors.right:parent.right;anchors.rightMargin:15;anchors.verticalCenter:parent.verticalCenter;spacing:7
-            Action {
-                iconName:"edit";tip:panel.en?"Edit profile":"Edytuj profil"
+            anchors.right:parent.right;anchors.verticalCenter:parent.verticalCenter;spacing:9
+            KumareButton {text:panel.en?"Store":"Sklep";iconName:"storefront";size:13;onClicked:launcher.navigate(5)}
+            KumareButton {objectName:"toggleKumare";width:140;size:13;brand:launcher.coreOn
+                text:launcher.coreOn?(panel.en?"Enabled":"Włączone"):(panel.en?"Disabled":"Wyłączone")
+                iconName:launcher.coreOn?"toggle_on":"toggle_off";iconSize:25
+                enabled:!launcher.busy&&!launcher.inGame
+                onClicked:launcher.call("core-toggle",[launcher.game,!launcher.coreOn])}
+        }
+    }
+    Item {
+        id:summary; property QtObject motionsummary: KumareMotion { target:summary; dx:-12; dy:0; zoom:0; lag:40;  };width:parent.width;height:56
+        Column {
+            x:0;anchors.verticalCenter:parent.verticalCenter;width:actions.x-x-10
+            KumareText {
+                width:parent.width;font.pixelSize:16;font.weight:Font.DemiBold
+                text:launcher.picked.custom?launcher.picked.title:"Minecraft Java Edition"
+            }
+            KumareText {text:launcher.version+"  ·  "+(launcher.picked.vanilla?"Vanilla":launcher.picked.loader==="forge"?"Forge "+launcher.picked.forge:"Fabric")+"  ·  Java "+(launcher.picked.major||"");color:"#bfbfbf";font.pixelSize:13}
+        }
+        Row {
+            id:actions; property QtObject motionactions: KumareMotion { target:actions; dx:9; dy:0; zoom:0; lag:85;  };anchors.right:parent.right;anchors.verticalCenter:parent.verticalCenter;spacing:7
+            KumareButton {
+                plain:true;iconName:"edit";tip:panel.en?"Edit profile":"Edytuj profil"
                 visible:!!launcher.picked.custom;enabled:!launcher.busy
                 onClicked:launcher.editProfile(launcher.picked)
             }
-            Action {
-                iconName:"folder_open";tip:panel.en?"Profile folder":"Folder profilu"
+            KumareButton {
+                plain:true;iconName:"folder_open";tip:panel.en?"Profile folder":"Folder profilu"
                 enabled:!!launcher.folderUrl;onClicked:Qt.openUrlExternally(launcher.folderUrl)
             }
-            Action {
-                id:repair;iconName:"verified";size:13
+            KumareButton {
+                id:repair;size:13;height:36;anchors.verticalCenter:parent.verticalCenter
                 text:launcher.task==="verify"?(panel.en?"Checking…":"Sprawdzam…"):(panel.en?"Verify and repair":"Sprawdź i napraw")
                 enabled:!launcher.busy&&!launcher.inGame
                 onClicked:launcher.call("verify")
             }
         }
     }
-    Section {
-        Reveal {target:memory;delay:47;distance:10}
-        id:memory;y:summary.height+12;width:parent.width;height:parent.height-y
-        Heading {x:18;y:15;symbol:"memory";title:panel.en?"RAM limit":"Limit pamięci RAM"}
-        Label {
-            anchors.right:parent.right;anchors.rightMargin:19;y:15;font.pixelSize:12;color:"#adadad"
-            text:panel.en?"Applies on next launch":"Od następnego uruchomienia gry"
+    Item {
+        id:memory; property QtObject motionmemory: KumareMotion { target:memory; dx:0; dy:10; zoom:0; lag:95;  };y:summary.height+10;width:parent.width;height:54
+        Column {
+            anchors.verticalCenter:parent.verticalCenter
+            KumareText {font.pixelSize:14;text:panel.en?"RAM limit":"Limit pamięci RAM"}
+            KumareText {
+                font.pixelSize:11;color:"#a2a4ad"
+                text:panel.en?"Applies on next launch":"Od następnego uruchomienia gry"
+            }
         }
         MemoryPicker {
-            x:16;width:parent.width-32;anchors.bottom:parent.bottom;anchors.bottomMargin:16
+            width:Math.min(480,parent.width-230);anchors.right:parent.right;anchors.verticalCenter:parent.verticalCenter
             enabled:!launcher.busy;current:launcher.memory
             onSelected:gb=>launcher.call("settings",[launcher.game,gb])
         }

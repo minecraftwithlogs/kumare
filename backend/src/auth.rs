@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 kumare contributors
+// SPDX-License-Identifier: Zlib
 use super::*;
 const OAUTH: &str = "https://login.microsoftonline.com/consumers/oauth2/v2.0/";
 const MC: &str = "https://api.minecraftservices.com/";

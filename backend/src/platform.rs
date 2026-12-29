@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 kumare contributors
+// SPDX-License-Identifier: Zlib
 use super::*;
 use std::ffi::c_void;
 use std::os::windows::{fs::OpenOptionsExt, io::AsRawHandle, process::CommandExt};
@@ -119,7 +121,7 @@ fn vault_roundtrip() {
 #[test]
 fn profile_lock_survives_parent_handle() -> Result<()> {
     let dir = tempfile::tempdir()?;
-    let p = dir.path().join(".twinlaunch.lock");
+    let p = dir.path().join(".kumare.lock");
     let file = lock(&p,false)?;
     let shell = PathBuf::from(env::var_os("SystemRoot").context("SystemRoot")?).join("System32/cmd.exe");
     let mut child = Command::new(shell).args(["/d","/q","/c","set /p x="])

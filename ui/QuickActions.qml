@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 kumare contributors
+// SPDX-License-Identifier: Zlib
 import QtQuick
 import QtQuick.Controls as QQ
 
@@ -13,6 +15,7 @@ QQ.Popup {
         ["deployed_code",en?"Change game version":"Zmień wersję gry","Ctrl+2",()=>{launcher.navigate(0);dashboard.choose(true)}],
         ["folder",en?"Switch profile":"Zmień profil","",()=>{launcher.navigate(0);dashboard.choose(false)}],
         ["add",en?"New profile":"Nowy profil","Ctrl+N",()=>launcher.editProfile(null)],
+        ["storefront",en?"Mod store":"Sklep z modami","Ctrl+S",()=>launcher.navigate(5)],
         ["extension",en?"Mods":"Mody","Ctrl+M",()=>launcher.openMods()],
         ["terminal",en?"Live logs":"Logi na żywo","Ctrl+L",()=>launcher.navigate(2)],
         ["tune",en?"Profile settings":"Ustawienia profilu","Ctrl+4",()=>menu.settingsSection(0)],
@@ -42,11 +45,12 @@ QQ.Popup {
         NumberAnimation {property:"opacity";from:0;to:1;duration:155}
     }
     background:LiquidGlass {radius:22;denseGlass:true}
-    QQ.Overlay.modal: Rectangle {color:"#99000000"}
+    QQ.Overlay.modal:Frost {modal:true;corner:Window.window?.corner || 0}
     contentItem:Item {
         Glyph {x:12;y:13;text:"search";color:"#bbbbbb"}
         QQ.TextField {
-            id:query
+    renderType: TextInput.NativeRendering; font.hintingPreference:Font.PreferVerticalHinting
+            id:query; property QtObject motionquery: KumareMotion { target:query; dx:0; dy:-7; zoom:0; lag:0; hot:query.activeFocus; grow:.008 }
             x:46;width:parent.width-96;height:48
             background:null;color:"white";font.family:"Poppins";font.pixelSize:15
             placeholderText:menu.en?"Find an action…":"Wyszukaj akcję…";placeholderTextColor:"#999999"
@@ -55,15 +59,15 @@ QQ.Popup {
             Keys.onUpPressed:list.decrementCurrentIndex()
             onAccepted:menu.run(list.currentIndex)
         }
-        Action {width:38;anchors.right:parent.right;y:4;iconName:"close";plain:true;tip:menu.en?"Close":"Zamknij";onClicked:menu.close()}
+        KumareButton {width:38;anchors.right:parent.right;y:4;iconName:"close";plain:true;tip:menu.en?"Close":"Zamknij";onClicked:menu.close()}
         Rectangle {y:49;width:parent.width;height:1;color:"#333333"}
         ListView {
-            id:list;y:56;width:parent.width;height:Math.min(7,Math.max(1,count))*44
+            id:list; property QtObject motionlist: KumareMotion { target:list; dx:0; dy:8; zoom:0; lag:40;  };y:56;width:parent.width;height:Math.min(7,Math.max(1,count))*44
             Behavior on height {NumberAnimation {duration:170;easing.type:Easing.OutCubic}}
             model:menu.matches;clip:true;keyNavigationWraps:true
             boundsBehavior:Flickable.StopAtBounds
             QQ.ScrollBar.vertical:QQ.ScrollBar {}
-            Label {visible:!list.count;anchors.centerIn:parent;text:menu.en?"No matching actions":"Brak pasujących akcji";color:"#aaaaaa"}
+            KumareText {visible:!list.count;anchors.centerIn:parent;text:menu.en?"No matching actions":"Brak pasujących akcji";color:"#aaaaaa"}
             delegate:QQ.AbstractButton {
                 id:entry
                 required property int index
@@ -76,8 +80,8 @@ QQ.Popup {
                 }
                 contentItem:Item {
                     Glyph {x:12;anchors.verticalCenter:parent.verticalCenter;text:entry.modelData[0];font.pixelSize:19;color:menu.launcher.accent}
-                    Label {x:48;anchors.verticalCenter:parent.verticalCenter;text:entry.modelData[1];font.pixelSize:14}
-                    Label {anchors.right:parent.right;anchors.rightMargin:18;anchors.verticalCenter:parent.verticalCenter;text:entry.modelData[2];color:"#aaaaaa";font.pixelSize:12}
+                    KumareText {x:48;anchors.verticalCenter:parent.verticalCenter;text:entry.modelData[1];font.pixelSize:14}
+                    KumareText {anchors.right:parent.right;anchors.rightMargin:18;anchors.verticalCenter:parent.verticalCenter;text:entry.modelData[2];color:"#aaaaaa";font.pixelSize:12}
                 }
                 onClicked:menu.run(index)
             }

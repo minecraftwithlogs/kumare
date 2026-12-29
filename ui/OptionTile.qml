@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 kumare contributors
+// SPDX-License-Identifier: Zlib
 import QtQuick
 import QtQuick.Controls as QQ
 
@@ -17,39 +19,43 @@ LiquidGlass {
     readonly property string display:shown<0?(current||"—"):labels[shown]??(choices[shown]+suffix)
     signal change(string choice)
 
-    radius:16
+    radius:15
     hot:hover.hovered
     focused:slider.visualFocus||toggle.visualFocus
     HoverHandler {id:hover}
     Glyph {
         x:16;anchors.verticalCenter:heading.verticalCenter
-        text:tile.symbol;color:tile.accent;font.pixelSize:20
+        text:tile.symbol;color:"#c4c6cf";font.pixelSize:20
     }
-    Label {
-        id:heading
-        x:46;y:tile.binary?(parent.height-height)/2:parent.height*0.16
+    KumareText {
+        id:heading; property QtObject motionheading: KumareMotion { target:heading; dx:0; dy:0; zoom:0; lag:0; hot:hover.hovered; shift:3 }
+        x:42;y:tile.binary?(parent.height-height)/2:parent.height*0.16
         width:(tile.binary?toggle.x:readout.x)-x-8
-        text:tile.title;font.pixelSize:14;font.weight:Font.DemiBold
+        text:tile.title;font.pixelSize:14
     }
-    Label {
-        id:readout;visible:!tile.binary
+    KumareText {
+        id:readout; property QtObject motionreadout: KumareMotion { target:readout; dx:0; dy:0; zoom:0; lag:0; watch:tile.selected };visible:!tile.binary
         anchors.right:parent.right;anchors.rightMargin:17;anchors.verticalCenter:heading.verticalCenter
-        text:tile.display;font.pixelSize:13;color:"#d2d2d2"
+        text:tile.display;font.pixelSize:14;color:"#d2d2d2"
     }
     QQ.AbstractButton {
-        id:toggle;visible:tile.binary
+        id:toggle; property QtObject motiontoggle: KumareMotion { target:toggle; dx:0; dy:0; zoom:0; lag:0; watch:tile.selected };visible:tile.binary
         width:52;height:40;anchors.right:parent.right;anchors.rightMargin:13;anchors.verticalCenter:parent.verticalCenter
         enabled:!tile.saving
-        Accessible.name:tile.title;Accessible.role:Accessible.Switch;Accessible.checked:tile.selected===1
+        Accessible.name:tile.title;Accessible.role:Accessible.CheckBox;Accessible.checked:tile.selected===1
         HoverHandler {cursorShape:Qt.PointingHandCursor}
         background:Item {
             Rectangle {
                 anchors.centerIn:parent;width:46;height:26;radius:13
+                scale:toggle.pressed?.91:toggle.hovered?1.06:1
+                Behavior on scale {NumberAnimation {duration:180;easing.type:Easing.OutBack}}
                 color:tile.selected===1?tile.accent:"#454545"
                 Behavior on color {ColorAnimation {duration:175}}
                 Rectangle {
-                    anchors.verticalCenter:parent.verticalCenter;width:20;height:width;radius:10
-                    x:tile.selected===1?23:3;color:tile.selected===1?"#111111":"#dddddd"
+                    anchors.verticalCenter:parent.verticalCenter;width:toggle.pressed?25:20;height:20;radius:10
+                    x:tile.selected===1?parent.width-width-3:3;
+                    Behavior on width {NumberAnimation {duration:130;easing.type:Easing.OutCubic}}
+                    color:tile.selected===1?"#111111":"#dddddd"
                     Behavior on x {NumberAnimation {duration:190;easing.type:Easing.OutCubic}}
                 }
             }
@@ -87,6 +93,11 @@ LiquidGlass {
         handle:Rectangle {
             x:slider.leftPadding+slider.visualPosition*(slider.availableWidth-width)
             y:(slider.height-height)/2;width:14;height:14;radius:7;color:tile.accent
+            Rectangle {
+                anchors.centerIn:parent;width:28;height:28;radius:14;color:tile.accent
+                opacity:slider.pressed?.22:slider.hovered || slider.visualFocus?.12:0
+                Behavior on opacity {NumberAnimation {duration:150}}
+            }
             scale:slider.pressed?1.32:slider.hovered?1.15:1
             Behavior on scale {NumberAnimation {duration:120}}
         }

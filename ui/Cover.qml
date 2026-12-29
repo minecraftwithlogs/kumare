@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 kumare contributors
+// SPDX-License-Identifier: Zlib
 import QtQuick
 
 // The two lower shoulders meet the circular play recess with a horizontal tangent.
@@ -69,9 +71,11 @@ MonoCanvas {
         outline(c)
         c.save()
         c.clip()
-        const zoom=drift===0?1:1.075
-        c.drawImage(texture,imageX-imageWidth*(zoom-1)*.5+Math.sin(drift)*imageWidth*.032,
-                    imageY-imageHeight*(zoom-1)*.5,imageWidth*zoom,imageHeight*zoom)
+        const zoom=recess?1:1.21+.047*Math.sin(2*drift)
+        const dx=recess?0:Math.sin(drift)*imageWidth*.072
+        const dy=recess?0:Math.sin(2*drift)*imageHeight*.052
+        c.drawImage(texture,imageX-imageWidth*(zoom-1)*.5+dx,
+                    imageY-imageHeight*(zoom-1)*.5+dy,imageWidth*zoom,imageHeight*zoom)
         if(tint.hsvSaturation>0){
             c.fillStyle=Qt.alpha(tint,.16)
             c.fillRect(0,0,width,height)

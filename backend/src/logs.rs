@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 kumare contributors
+// SPDX-License-Identifier: Zlib
 use super::*;
 
 use std::io::{Seek, SeekFrom};
@@ -75,7 +77,7 @@ fn clean(row: &[u8]) -> String {
         .into_owned()
 }
 pub fn follow(key: &str) -> Result<()> {
-    ensure!(key.starts_with("geni") && valid(key), "Nieobsługiwany profil.");
+    ensure!(key.starts_with("kumare") && valid(key), "Nieobsługiwany profil.");
     let p = instance(key)?.join("logs/latest.log");
     let mut tail = Tail::default();
     let mut state = "";

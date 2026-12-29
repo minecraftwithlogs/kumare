@@ -1,36 +1,41 @@
+// SPDX-FileCopyrightText: 2026 kumare contributors
+// SPDX-License-Identifier: Zlib
 import QtQuick
 
 Item {
     id:panel
     required property var launcher
     readonly property bool en:launcher.english
-    implicitHeight:graphics.height+12+6*78+5*10
-    LiquidGlass {
-        Reveal {target:graphics;delay:94;distance:10}
-        id:graphics;width:parent.width;height:114;radius:18
-        Label {x:18;y:14;font.weight:Font.DemiBold;text:panel.en?"Graphics presets":"Tryby grafiki"}
-        Label {
-            anchors.right:parent.right;anchors.rightMargin:19;y:14;font.pixelSize:12;color:"#adadad"
-            text:launcher.inGame?(panel.en?"Close the game to change settings":"Zamknij grę, aby zmienić ustawienia"):
-                (panel.en?"Replaces custom graphics settings":"Zastępuje własne ustawienia grafiki")
+    implicitHeight:graphics.height+14+6*68+5*10
+    Item {
+        id:graphics; property QtObject motiongraphics: KumareMotion { target:graphics; dx:-10; dy:0; zoom:0; lag:90;  };width:parent.width;height:58
+        Column {
+            anchors.verticalCenter:parent.verticalCenter
+            KumareText {font.pixelSize:13;text:panel.en?"Graphics presets":"Tryby grafiki"}
+            KumareText {
+                font.pixelSize:11;color:"#a2a4ad"
+                text:launcher.inGame?(panel.en?"Close the game to change settings":"Zamknij grę, aby zmienić ustawienia"):
+                    (panel.en?"Replaces custom graphics settings":"Zastępuje własne ustawienia grafiki")
+            }
         }
         Row {
-            x:16;width:parent.width-32;anchors.bottom:parent.bottom;anchors.bottomMargin:15;spacing:10
+            id:presets; property QtObject motionpresets: KumareMotion { target:presets; dx:10; dy:0; zoom:0; lag:115;  };width:Math.min(480,parent.width-230);anchors.right:parent.right
+            anchors.verticalCenter:parent.verticalCenter;spacing:6
             Repeater {
                 model:["fast","balanced"]
-                Action {
+                KumareButton {
                     id:preset
                     required property string modelData
                     readonly property bool fast:modelData==="fast"
-                    width:(graphics.width-42)/2;height:Math.min(53,graphics.height-58)
+                    width:(presets.width-presets.spacing)/2;height:38
                     iconName:fast?"speed":"balance";enabled:!launcher.busy&&!launcher.inGame
                     text:fast?(panel.en?"Max FPS":"Maks. FPS"):(panel.en?"Balanced":"Balans")
                     contentItem:Item {
-                        Glyph {x:13;anchors.verticalCenter:parent.verticalCenter;text:preset.iconName;font.pixelSize:21}
-                        Label {x:43;anchors.verticalCenter:parent.verticalCenter;text:preset.text;font.pixelSize:14;font.weight:Font.DemiBold}
-                        Label {
+                        Glyph {x:13;anchors.verticalCenter:parent.verticalCenter;text:preset.iconName;font.pixelSize:18}
+                        KumareText {x:38;anchors.verticalCenter:parent.verticalCenter;text:preset.text;font.pixelSize:13;font.weight:Font.DemiBold}
+                        KumareText {
                             anchors.right:parent.right;anchors.rightMargin:15;anchors.verticalCenter:parent.verticalCenter
-                            text:(preset.fast?"8":"12")+(panel.en?" chunks":" chunków");font.pixelSize:13;color:"#bcbcbc"
+                            text:(preset.fast?"8":"12")+(panel.en?" chunks":" chunków");font.pixelSize:11;color:"#bcbcbc"
                         }
                     }
                     onClicked:launcher.call("graphics",[modelData])
@@ -68,13 +73,16 @@ Item {
             launcher.call("video",[profile,key,value])
     }
     Grid {
-        id:grid
-        y:graphics.height+12;width:parent.width;height:parent.height-y;columns:2;spacing:10
+        id:grid; property QtObject motiongrid: KumareMotion { target:grid; dx:0; dy:12; zoom:0; lag:135;  }
+        y:graphics.height+14;width:parent.width;height:parent.height-y;columns:2;spacing:10
         visible:panel.profile===launcher.game
         Repeater {
             model:panel.options
             OptionTile {
                 required property var modelData
+                required property int index
+                id:optionRow
+                Reveal {target:optionRow;delay:35+Math.floor(optionRow.index/2)*28;distance:8}
                 readonly property string key:modelData[0]
                 objectName:key
                 width:(grid.width-grid.spacing)/2;height:(grid.height-5*grid.spacing)/6
@@ -89,7 +97,7 @@ Item {
             }
         }
     }
-    Label {
+    KumareText {
         anchors.centerIn:grid;visible:!grid.visible
         text:launcher.busy?(launcher.english?"Loading settings…":"Wczytuję ustawienia…"):(launcher.english?"Could not load profile settings.":"Nie udało się odczytać ustawień profilu.")
     }

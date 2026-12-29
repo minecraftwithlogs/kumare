@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 kumare contributors
+// SPDX-License-Identifier: Zlib
 import QtQuick
 import QtQuick.Controls as QQ
 
@@ -8,7 +10,7 @@ QQ.Popup {
     width:366;height:244;padding:18
     x:Math.round((parent.width-width)/2);y:Math.round((parent.height-height)/2)
     modal:true;focus:true
-    QQ.Overlay.modal: Rectangle {color:"#66000000"}
+    QQ.Overlay.modal:Frost {modal:true;corner:Window.window?.corner || 0}
     background:LiquidGlass {radius:22;denseGlass:true}
     exit:Transition {
         NumberAnimation {property:"scale";to:.966;duration:140;easing.type:Easing.InCubic}
@@ -19,8 +21,8 @@ QQ.Popup {
         NumberAnimation {property:"opacity";from:0;to:1;duration:135}
     }
     contentItem:Item {
-        Label {x:4;height:34;text:themes.launcher.english?"Launcher theme":"Motyw launchera";font.pixelSize:19;font.weight:Font.DemiBold}
-        Action {width:34;height:34;anchors.right:parent.right;iconName:"close";plain:true;tip:themes.launcher.english?"Close":"Zamknij";onClicked:themes.close()}
+        KumareText {x:4;height:34;text:themes.launcher.english?"Launcher theme":"Motyw launchera";font.pixelSize:19;font.weight:Font.DemiBold}
+        KumareButton {width:34;height:34;anchors.right:parent.right;iconName:"close";plain:true;tip:themes.launcher.english?"Close":"Zamknij";onClicked:themes.close()}
         Grid {
             y:48;columns:3;spacing:9
             Repeater {
@@ -46,9 +48,11 @@ QQ.Popup {
                         Rectangle {
                             anchors.horizontalCenter:parent.horizontalCenter;y:9;width:32;height:32;radius:16
                             color:swatch.index===0?"#090909":swatch.tone
-                            Glyph {anchors.centerIn:parent;text:"check";visible:swatch.checked;font.pixelSize:19;color:swatch.index===0?"white":"#101010"}
+                            Glyph {anchors.centerIn:parent;text:"check";scale:swatch.checked?1:0
+                                Behavior on scale {NumberAnimation {duration:260;easing.type:Easing.OutBack}}
+                                font.pixelSize:19;color:swatch.index===0?"white":"#101010"}
                         }
-                        Label {anchors.horizontalCenter:parent.horizontalCenter;y:47;text:swatch.modelData;font.pixelSize:12}
+                        KumareText {anchors.horizontalCenter:parent.horizontalCenter;y:47;text:swatch.modelData;font.pixelSize:12}
                     }
                     onClicked:themes.launcher.setTheme(index)
                 }

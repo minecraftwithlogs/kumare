@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 kumare contributors
+// SPDX-License-Identifier: Zlib
 import QtQuick
 
 DropArea {
@@ -42,17 +44,17 @@ DropArea {
         Column {
             width:parent.width-64;anchors.centerIn:parent;spacing:9
             Glyph {text:"file_download";font.pixelSize:52;anchors.horizontalCenter:parent.horizontalCenter}
-            Label {
+            KumareText {
                 anchors.horizontalCenter:parent.horizontalCenter
-                text:area.english?"Drop Fabric mods here":"Upuść tutaj mody Fabric"
+                text:area.english?"Drop mod JARs here":"Upuść tutaj mody JAR"
                 font.weight:Font.Bold;font.pixelSize:26
             }
-            Label {
+            KumareText {
                 width:parent.width;horizontalAlignment:Text.AlignHCenter
                 text:area.profileName+"  ·  Minecraft "+area.profileKey.split(":")[1]
                 font.pixelSize:18;color:"#dfdfdf"
             }
-            Label {
+            KumareText {
                 anchors.horizontalCenter:parent.horizontalCenter
                 text:area.english?"Only add JARs you trust":"Dodawaj tylko zaufane pliki JAR"
                 font.pixelSize:13;color:"#adadad"

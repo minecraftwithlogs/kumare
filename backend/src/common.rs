@@ -1,7 +1,9 @@
+// SPDX-FileCopyrightText: 2026 kumare contributors
+// SPDX-License-Identifier: Zlib
 use super::*;
 use std::sync::LazyLock;
 pub static PACKS: LazyLock<V> = LazyLock::new(|| {
-    serde_json::from_str(include_str!("../geni.json")).unwrap()
+    serde_json::from_str(include_str!("../kumare.json")).unwrap()
 });
 pub static FABRIC: LazyLock<V> = LazyLock::new(|| {
     serde_json::from_str(include_str!("../fabric.json")).unwrap()
@@ -21,7 +23,7 @@ pub fn instance(key: &str) -> Result<PathBuf> {
 }
 pub fn lock(path: &Path, wait: bool) -> Result<File> { platform::lock(path, wait) }
 pub fn locked(dir: &Path) -> Result<File> {
-    lock(&dir.join(".twinlaunch.lock"), false)
+    lock(&dir.join(".kumare.lock"), false)
 }
 pub fn write(path: &Path, data: impl AsRef<[u8]>) -> Result<()> {
     let dir = path.parent().unwrap();
@@ -98,7 +100,7 @@ pub fn fetch(url: &str, max: u64) -> Result<Vec<u8>> {
     ensure!(
         matches!(host, "piston-meta.mojang.com" | "piston-data.mojang.com" |
         "libraries.minecraft.net" | "resources.download.minecraft.net" |
-        "maven.fabricmc.net" | "cdn.modrinth.com" | "api.modrinth.com" | "github.com" |
+        "maven.fabricmc.net" | "maven.minecraftforge.net" | "cdn.modrinth.com" | "api.modrinth.com" | "github.com" |
         "release-assets.githubusercontent.com" | "objects.githubusercontent.com"),
         "Nierozpoznany serwer plików gry."
     );

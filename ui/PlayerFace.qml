@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 kumare contributors
+// SPDX-License-Identifier: Zlib
 import QtQuick
 
 Item {
@@ -8,7 +10,7 @@ Item {
         (base.sourceSize.height===64 || base.sourceSize.height===32)
     Rectangle {
         anchors.fill:parent;radius:width*.25;color:"#292929";visible:!face.ready
-        Label {anchors.centerIn:parent;text:face.player.slice(0,1).toUpperCase();font.pixelSize:parent.width*.55;font.weight:Font.Bold}
+        KumareText {anchors.centerIn:parent;text:face.player.slice(0,1).toUpperCase();font.pixelSize:parent.width*.55;font.weight:Font.Bold}
         Glyph {anchors.centerIn:parent;visible:!face.player;text:"person";font.pixelSize:parent.width*.65}
     }
     // Both modern and legacy atlases use (8,8) for the face and (40,8) for the hat.

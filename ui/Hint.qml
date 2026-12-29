@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 kumare contributors
+// SPDX-License-Identifier: Zlib
 import QtQuick
 import QtQuick.Controls as QQ
 
@@ -8,7 +10,7 @@ QQ.ToolTip {
     padding: 10
     horizontalPadding: 13
     width: Math.min(365, label.implicitWidth+2*horizontalPadding)
-    contentItem: Label {
+    contentItem: KumareText {
         id: label
         text: hint.text
         font.pixelSize: 13
