@@ -86,7 +86,7 @@ fn fabric_replaces_minecraft_asm() {
 
 fn game_arguments(args: &V, values: &mut V) -> Result<Vec<String>> {
     // Older 1.21 releases require the Microsoft account type explicitly.
-    values["user_type"] = json!("msa");
+    if values["user_type"]!="legacy" {values["user_type"] = json!("msa");}
     expand(args, values)
 }
 
@@ -257,7 +257,7 @@ pub enum Started {
     Running(Child),
     Exited(i32),
 }
-pub fn start(key: &str, ram: u64, account: Option<&V>) -> Result<Started> {
+pub fn start(key: &str, ram: u64, zgc: bool, account: Option<&V>,capture:bool) -> Result<Started> {
     let dir = instance(key)?;
     let lock = locked(&dir)?;
     let pending = dir.join(".kumare-pending");
@@ -365,7 +365,7 @@ pub fn start(key: &str, ram: u64, account: Option<&V>) -> Result<Started> {
         values["classpath_separator"]=json!(if cfg!(windows) { ";" } else { ":" });
         values["version_name"]=f.profile["id"].clone();
     }
-    let mut args = vec![format!("-Xmx{ram}G"), "-Xms512M".into(), "-XX:+UseG1GC".into()];
+    let mut args = performance::args(performance::heap(ram), major, zgc);
     args.extend(expand(&meta["arguments"]["jvm"], &values)?);
     if let Some(f)=&forge {
         args.extend(expand(&f.profile["arguments"]["jvm"],&values)?);
@@ -437,8 +437,11 @@ pub fn start(key: &str, ram: u64, account: Option<&V>) -> Result<Started> {
         pack::authme(&dir)?
     }
     report(format!("Uruchamiam Minecraft {v}…"));
-    let mut proc = cmd.args(args).args(["KumareStart", main])
-        .stdin(Stdio::piped()).stdout(Stdio::null()).stderr(Stdio::null()).spawn()?;
+    cmd.args(args);
+    if capture {cmd.arg("-Dkumare.network=true");}
+    let mut proc=cmd.args(["KumareStart",main])
+        .stdin(Stdio::piped()).stdout(Stdio::null()).stderr(if capture{Stdio::piped()}else{Stdio::null()}).spawn()?;
+    if capture{crate::network::attach(key,&mut proc);}else{crate::network::reset(key);}
     // The JVM blocks on the pipe until its copy of the exclusive lock is installed.
     let send = (|| -> Result<()> {
         platform::transfer_lock(&lock, &proc)?;

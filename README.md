@@ -1,11 +1,17 @@
-# Kumare 2.17.15 · Windows x64
+# Kumare · Windows x64
 
-Updated Windows build with profile controls, mod catalog and refreshed Qt interface.
+## Run the portable launcher
 
-## Windows installer
-After downloading and extracting this repository, run `Assemble.cmd` from its root. This joins the two installer parts, verifies SHA-256 and saves Kumare-Setup-2.17.15.exe without launching it.
+Download the ZIP of the main branch and extract the entire folder. Run `Assemble.cmd` from its root. It joins all eight parts in `installer/`, checks SHA-256 and writes `Kumare.exe` in the same folder. Launch it manually. Use a fresh folder if a previous copy already exists.
 
-SHA-256 `0975E20AA0083FA99233762CCA10D5979971B60B3B1C8B2992870BB0F7077BE9`
+**Kumare.exe** · 158,811,288 bytes  
+SHA-256 `9D7C028134D9B8EE5100A7D3DC6320EEDE324C8376ABB04318F2C7BC04064F1C`
+
+## Interface
+
+The launcher includes accent colors, animated wallpapers, quick actions and menu sounds. The Minecraft 26.2 menu carries the selected theme into Options, Multiplayer and world selection. Its Larp compatibility layer replaces the menu panorama outside a loaded world.
+
+The launcher sources are in `backend/`, `host/` and `ui/`. The standalone wrapper is in `portable/`. The changed 26.2 menu sources and shaders are in `ingame/26.2/`. The desktop build uses the packaged mods in `ui/ingame/dist/`.
 
 ## Build
 Install stable Rust x64 MSVC 1.90+, Visual Studio 2022 Build Tools (Desktop development with C++ and Windows SDK), and Qt 6.9+ MSVC 2022 x64 with Qt Quick, Controls, Dialogs and SVG. Run `Build.cmd`. The output is `dist/Kumare/Kumare.exe` and `dist/Kumare-Rust-Windows-x64.zip`. Keep the Qt DLLs alongside the executable.

@@ -14,31 +14,39 @@ Item {
     signal cancelSignIn()
     readonly property bool signing: launcher.task==="login"
     readonly property bool codeReady: signing && !!launcher.deviceCode
-    readonly property bool reconnect: launcher.remembered && !launcher.player
+    readonly property bool reconnect: !launcher.addingPremium && launcher.remembered && !launcher.player
     readonly property bool compact: height<665
     readonly property real unit: Math.min(height/716,width/996,1.3)
 
     property alias backdrop:backgroundArt
     Item {
         id:backgroundArt;anchors.fill:parent
-        Glass { id:glass;tint:launcher.accent;anchors.fill:parent;corner:launcher.corner }
-        Silk {
-            x:glass.split;width:parent.width-x;height:parent.height
-            launcher:login.launcher;sidePanel:true;corner:launcher.corner
+        property real split:Math.round(width*.54)
+        ShaderEffect {
+            id:ripple;anchors.fill:parent
+            property vector2d pointer:Qt.vector2d(0,0)
+            property vector2d impact:Qt.vector2d(0,0)
+            property real age:1
+            property color pigment:login.launcher.rawColor
+            property vector2d extent:Qt.vector2d(width,height)
+            property real radius:launcher.corner
+            property real clockAngle:0
+            property real split:.54
+            property real motion:launcher.effects.motionMode===0?0:1
+            fragmentShader:"art/ink.qsb"
+            NumberAnimation on clockAngle {from:0;to:6.283185307;duration:16500;loops:Animation.Infinite;running:login.visible&&login.launcher.animate&&ripple.motion>0}
+        }
+        Rectangle {
+            visible:GraphicsInfo.api===GraphicsInfo.Software||ripple.status===ShaderEffect.Error
+            anchors.fill:parent;radius:launcher.corner;color:"#192339"
+            Image {x:backgroundArt.split;width:parent.width-x;height:parent.height;source:"art/ink.png";fillMode:Image.PreserveAspectCrop;clip:true}
         }
     }
-    MouseArea {
-        anchors.fill:parent
-        onPressed:launcher.startSystemMove()
-    }
-    LiquidGlass {
-        frosted:true;anchors.fill:windowControls;anchors.margins:-3
-        radius:17
-    }
+    MouseArea {anchors.fill:parent;onPressed:launcher.startSystemMove()}
     Row {
         id:windowControls
         anchors.right:parent.right;anchors.rightMargin:17; y:13;spacing:2
-        KumareButton {plain:true;iconName:"palette";ink:launcher.accent;tip:launcher.english?"Themes":"Motywy";onClicked:launcher.openThemes()}
+        KumareButton {plain:true;iconName:"palette";ink:login.launcher.accent;tip:launcher.english?"Themes":"Motywy";onClicked:launcher.openThemes()}
         KumareButton {plain:true;iconName:"remove";tip:(launcher.english?"Minimize":"Minimalizuj");onClicked:launcher.showMinimized()}
         KumareButton {plain:true;iconName:"close";tip:(launcher.english?"Close":"Zamknij");onClicked:Qt.quit()}
     }
@@ -55,9 +63,10 @@ Item {
         Behavior on scale {NumberAnimation {duration:190;easing.type:Easing.OutCubic}}
         Accessible.name:text
         HoverHandler {cursorShape:Qt.PointingHandCursor}
-        background:LiquidGlass {
-            radius:18*login.unit;hot:field.hovered;down:field.pressed
-            focused:field.visualFocus;emphasized:field.highlighted
+        background:Rectangle {
+            radius:13*login.unit;color:field.hovered?Qt.alpha(login.launcher.accent,.18):Qt.alpha(login.launcher.accent,.09)
+            border.color:field.visualFocus||field.highlighted?login.launcher.accent:Qt.alpha(login.launcher.accent,.09)
+            Behavior on color {ColorAnimation{duration:170}}
         }
         contentItem:Item {
             Glyph {x:18;text:field.symbol;font.pixelSize:21;color:field.tint;anchors.verticalCenter:parent.verticalCenter}
@@ -68,13 +77,13 @@ Item {
                 font.letterSpacing:field.highlighted?2*login.unit:0
                 font.weight:field.highlighted?Font.DemiBold:Font.Medium
                 horizontalAlignment:field.highlighted?Text.AlignHCenter:Text.AlignLeft
-                color:field.highlighted?launcher.accent:"#ebebeb"
+                color:field.highlighted?login.launcher.accent:"#ebebeb"
             }
-            Glyph {anchors.right:parent.right;anchors.rightMargin:16;anchors.verticalCenter:parent.verticalCenter;text:field.suffix;color:field.highlighted?launcher.accent:"#a7a7a7";font.pixelSize:20}
+            Glyph {anchors.right:parent.right;anchors.rightMargin:16;anchors.verticalCenter:parent.verticalCenter;text:field.suffix;color:field.highlighted?login.launcher.accent:"#a7a7a7";font.pixelSize:20}
         }
     }
     Item {
-        width:glass.split;height:parent.height
+        width:backgroundArt.split;height:parent.height
         Item {
             id:layout
             width:Math.min(parent.width*0.82,465*login.unit)
@@ -82,45 +91,22 @@ Item {
             anchors.centerIn:parent
             Column {
                 id:wordmark; property QtObject motionwordmark: KumareMotion { target:wordmark; dx:0; dy:-14; zoom:.045; lag:0;  }
-                y:38*login.unit;width:parent.width;spacing:4*login.unit
-                Reveal {target:wordmark}
-                Item {
-                    anchors.horizontalCenter:parent.horizontalCenter;width:78*login.unit;height:width
-                    Rectangle {
-                        anchors.centerIn:parent;width:parent.width*.80;height:width;radius:width*.29
-                        border.color:Qt.alpha(launcher.accent,.32)
-                        gradient:Gradient {
-                            GradientStop {position:0;color:Qt.alpha(launcher.accent,.19)}
-                            GradientStop {position:1;color:Qt.alpha(launcher.accent,.025)}
-                        }
-                        KeMark { anchors.centerIn:parent; width:parent.width*.83; height:width; ink:launcher.accent
-                            NumberAnimation on rotation {
-                                from:-28;to:0;duration:launcher.effects.motionMode===2?260:550
-                                running:launcher.effects.motionMode!==0
-                                easing.type:Easing.OutBack
-                            }
-                        }
-                    }
-                }
-                KumareText {
-                    width:parent.width;horizontalAlignment:Text.AlignHCenter
-                    text:login.signing?(launcher.english?"Sign-in code":"Kod logowania"):
-                         (launcher.english?"Sign in":"Zaloguj się")
-                    font.pixelSize:Math.round(34*login.unit)
-                    font.letterSpacing:-1.3*login.unit;font.weight:Font.Bold;color:launcher.accent
-                }
+                y:62*login.unit;width:parent.width;spacing:0
+                KumareText {width:parent.width;horizontalAlignment:Text.AlignHCenter;text:launcher.english?"EXPAND YOUR BOUNDARIES":"PRZEKRACZAJ GRANICE";font.pixelSize:Math.round(28*login.unit);font.bold:true;color:"#eef3ff";fontSizeMode:Text.Fit}
+                KumareText {width:parent.width;horizontalAlignment:Text.AlignHCenter;text:launcher.english?"WITH KUMARE":"Z KUMARE";font.pixelSize:Math.round(28*login.unit);font.bold:true;color:login.launcher.accent}
             }
+            Glyph {y:214*login.unit;anchors.horizontalCenter:parent.horizontalCenter;text:"arrow_drop_down";font.pixelSize:26;color:login.launcher.accent}
             Column {
                 id:guidance; property QtObject motionguidance: KumareMotion { target:guidance; dx:-14; dy:0; zoom:0; lag:45;  }
                 Reveal {target:guidance;delay:50}
-                y:182*login.unit;width:parent.width;spacing:4*login.unit
+                y:160*login.unit;width:parent.width;spacing:4*login.unit
                 KumareText {
                     width:parent.width;horizontalAlignment:Text.AlignHCenter;color:"#cdcdcd"
                     font.pixelSize:Math.round(16*login.unit)
                     text:login.codeReady?(launcher.english?"Enter your code at":"Wpisz kod na stronie"):login.signing?(launcher.english?"Connecting to Microsoft…":"Łączenie z Microsoft…"):login.reconnect?(launcher.english?"Reconnect your Microsoft account":"Połącz ponownie konto Microsoft"):(launcher.english?"Use your Microsoft account":"Użyj konta Microsoft")
                 }
                 KumareText {
-                    width:parent.width;horizontalAlignment:Text.AlignHCenter;color:login.codeReady?launcher.accent:"#b2b2b2"
+                    width:parent.width;horizontalAlignment:Text.AlignHCenter;color:login.launcher.accent
                     font.pixelSize:Math.round(16*login.unit)
                     text:login.codeReady?launcher.verificationUri.replace("https://",""):login.signing?"":(launcher.english?"to launch Minecraft":"i uruchom Minecrafta")
                 }
@@ -141,7 +127,7 @@ Item {
                 Field {
                     id:copyButton; property QtObject motioncopyButton: KumareMotion { target:copyButton; dx:0; dy:8; zoom:.04; lag:85;  }
                     highlighted:login.codeReady
-                    tint:highlighted?launcher.accent:"#c3c3c3"
+                    tint:highlighted?login.launcher.accent:"#c3c3c3"
                     y:(login.signing?0:77)*login.unit
                     height:(login.signing?83:56)*login.unit
                     Behavior on height {NumberAnimation {duration:280;easing.type:Easing.OutCubic}}
@@ -175,7 +161,7 @@ Item {
                     id:copyHint
                     Reveal {target:copyHint;distance:5;delay:75}
                     y:94*login.unit;width:parent.width;horizontalAlignment:Text.AlignHCenter
-                    font.pixelSize:login.compact?12:14;color:copied.running?launcher.accent:"#cdcdcd"
+                    font.pixelSize:login.compact?12:14;color:copied.running?login.launcher.accent:"#cdcdcd"
                     text:copied.running?(launcher.english?"Code copied":"Skopiowano kod"):
                          (launcher.english?"Click the code to copy it":"Kliknij kod, aby go skopiować")
                 }
@@ -192,7 +178,7 @@ Item {
                         spacing:11
                         Rectangle {
                             width:21*login.unit;height:width;radius:5;anchors.verticalCenter:parent.verticalCenter
-                            color:launcher.rememberNext?launcher.accent:"#515158"
+                            color:launcher.rememberNext?login.launcher.accent:"#515158"
                             scale:remember.visualFocus||remember.hovered?1.12:1
                             Behavior on scale {NumberAnimation {duration:220;easing.type:Easing.OutBack}}
                             Behavior on color {ColorAnimation {duration:145}}
@@ -212,17 +198,19 @@ Item {
                          login.signing||launcher.busy?(launcher.english?"Waiting for Microsoft…":"Czekam na odpowiedź Microsoft…"):(launcher.english?"This device remembers your account":"Konto jest zapamiętane na tym komputerze")
                 }
                 KumareButton {
-                    id:primary; property QtObject motionprimary: KumareMotion { target:primary; dx:0; dy:11; zoom:.04; lag:115;  }
+                    id:primary;opacity:enabled?1:.84; property QtObject motionprimary: KumareMotion { target:primary; dx:0; dy:11; zoom:.04; lag:115;  }
                     Behavior on y {NumberAnimation {duration:270;easing.type:Easing.OutCubic}}
                     y:(login.signing?178:203)*login.unit;width:parent.width;height:56*login.unit
-                    brand:true;ink:"#121212";size:Math.round(17*login.unit)
+                    brand:true;ink:"#101a3c";size:Math.round(17*login.unit)
                     enabled:login.signing?login.codeReady:!launcher.busy&&launcher.items.length>0
                     text:login.signing?(launcher.english?"Open Microsoft":"Otwórz Microsoft"):launcher.task==="refresh"?(launcher.english?"Refreshing session…":"Odnawiam sesję…"):
                          login.reconnect?(launcher.english?"Reconnect":"Połącz ponownie"):(launcher.english?"Sign in with Microsoft":"Zaloguj przez Microsoft")
                     iconName:login.signing?"open_in_new":"login"
-                    background:LiquidGlass {
-                        radius:18*login.unit;branded:true;hot:primary.hovered
-                        down:primary.pressed;focused:primary.visualFocus
+                    background:Rectangle {
+                        radius:14;color:primary.down?Qt.darker(login.launcher.accent,1.08):primary.hovered?Qt.tint(login.launcher.accent,"#55ffffff"):login.launcher.accent
+                        border.color:login.launcher.accent
+                        Behavior on color {ColorAnimation{duration:180}}
+                        Repeater {model:8;Rectangle {required property int index;z:-1;anchors.fill:parent;anchors.margins:-2-index*2;radius:16+index*2;color:Qt.alpha(login.launcher.accent,.038)}}
                     }
                     onClicked:{
                         if (login.signing) Qt.openUrlExternally(launcher.verificationUri)
@@ -256,7 +244,7 @@ Item {
             text:login.signing?(launcher.english?"Cancel":"Anuluj"):(launcher.english?"Open launcher":"Przejdź do launchera")
             iconName:login.signing?"close":"arrow_forward"
             enabled:login.signing?!launcher.cancelling:!launcher.busy
-            onClicked:if(login.signing) login.cancelSignIn();else launcher.page=0
+            onClicked:if(login.signing) login.cancelSignIn();else launcher.page=launcher.addingPremium?1:0
         }
     }
 }

@@ -69,7 +69,7 @@ Item {
     }
     TextEdit {id:clipboard;visible:false;readOnly:true;textFormat:TextEdit.PlainText}
     Timer {id:copied;interval:1400}
-    KumareText {text:panel.en?"Live logs":"Logi na żywo";font.pixelSize:30;font.weight:Font.Bold}
+    KumareText {text:panel.en?"Live logs":"Logi na żywo";font.pixelSize:33;font.weight:Font.Bold;font.letterSpacing:-1}
     Row {
         id:tools; property QtObject motiontools: KumareMotion { target:tools; dx:9; dy:0; zoom:0; lag:0;  };anchors.right:parent.right;spacing:8
         KumareButton {
@@ -107,7 +107,7 @@ Item {
     LiquidGlass {
         id:consoleBox; property QtObject motionconsoleBox: KumareMotion { target:consoleBox; dx:0; dy:12; zoom:.012; lag:65;  }
         y:141;width:parent.width;height:parent.height-y-36
-        frosted:true;radius:17
+        color:Qt.alpha(Qt.tint("#0b0b0e",Qt.alpha(Window.window?.accent || "white",0.036)),0.76);radius:17
         ListView {
             id:view
             anchors.fill:parent;anchors.margins:12;clip:true

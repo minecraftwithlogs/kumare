@@ -26,15 +26,14 @@ fn put(r: &str, client: &str, token: &str) -> Result<()> {
     secret("store", r, json!({ "client" : client, "refresh" : token }))?;
     Ok(())
 }
-fn remember(client: &str, token: &str) -> Result<String> {
-    let _guard = vault()?;
-    ensure!(
-        reference().is_empty(), "Konto zapisano już w innym oknie. Odśwież profile."
-    );
-    let r = random()?;
-    put(&r, client, token)?;
-    if let Err(e) = write(&state().join("account.ref"), &r) {
-        let _ = secret("clear", &r, V::Null);
+fn remember(client:&str,token:&str,id:&V)->Result<String>{
+    let _guard=vault()?;
+    let list=roster();
+    let same=entries(&list).find(|(_,a)|a["uuid"]==id["auth_uuid"]).map(|(r,_)|r.clone());
+    let r=same.clone().unwrap_or(random()?);
+    put(&r,client,token)?;
+    if let Err(e)=register(&r,id).and_then(|_|write(&state().join("account.ref"),&r)){
+        if same.is_none(){let _=secret("clear",&r,V::Null);}
         return Err(e);
     }
     Ok(r)
@@ -47,8 +46,10 @@ fn delete(r: &str) -> Result<()> {
             "Nie udało się usunąć zapisanego konta."
         )
     }
-    fs::remove_file(state().join("account.ref"))?;
-    Ok(())
+    if reference()==r {fs::remove_file(state().join("account.ref"))?;}
+    let mut list=roster();
+    list.as_object_mut().unwrap().remove(r);
+    write(&state().join("premium.json"),list.to_string())
 }
 fn uuid(x: &str) -> Result<String> {
     let x = x
@@ -214,6 +215,7 @@ pub struct Account {
     pub id: V,
     expiry: u64,
     marker: String,
+    local: String,
 }
 impl Account {
     pub fn seconds(&self) -> u64 {
@@ -228,7 +230,8 @@ impl Account {
     pub fn logout(&mut self) -> Result<()> {
         let _guard = vault()?;
         let r = reference();
-        if !r.is_empty() {
+        ensure!(self.marker.is_empty() || self.marker==r,EXPIRED);
+        if !r.is_empty() && (self.id.is_null()||self.marker==r) {
             delete(&r)?
         }
         *self = Self::default();
@@ -305,16 +308,23 @@ impl Account {
         Ok(Self {
             id,
             expiry: now() + ttl - 60,
-            marker: String::new(),
+            marker: String::new(),local:String::new(),
         })
     }
     pub fn restore(&mut self) -> Result<()> {
+        self.switch("")
+    }
+    pub fn switch(&mut self,selected:&str)->Result<()> {
         report("Odnawiam sesję Microsoft…");
         let guard = vault()?;
-        let r = reference();
+        let previous=reference();
+        let r=if selected.is_empty(){previous.clone()}else{
+            ensure!(roster()[selected].is_object(),"Brak zapisanego konta.");
+            selected.to_owned()
+        };
         ensure!(! r.is_empty(), "Zaloguj się kodem Microsoft.");
         let Some(bytes) = secret("lookup", &r, V::Null)? else {
-            fs::remove_file(state().join("account.ref"))?;
+            delete(&r)?;
             bail!("Brak zapisanego konta. Zaloguj się ponownie kodem.")
         };
         let saved: V = serde_json::from_slice(&bytes).unwrap_or_default();
@@ -345,15 +355,18 @@ impl Account {
         if !rotated.is_empty() && rotated != old {
             put(&r, &client, rotated)?
         }
-        drop(guard);
+
         let mut account = Self::minecraft(&client, &token)?;
-        ensure!(r == reference(), "Konto zmieniono w innym oknie.");
+        register(&r,&account.id)?;
+        if previous!=r {write(&state().join("account.ref"),&r)?;}
+        if selected.is_empty() && account.id["auth_uuid"]==self.id["auth_uuid"] && account.names().contains(&self.local){account.local=self.local.clone();}
+        drop(guard);
         account.marker = r;
         *self = account;
         Ok(())
     }
     pub fn login(&mut self, client: &mut String, save: bool) -> Result<(String, bool)> {
-        ensure!(reference().is_empty(), "Najpierw wyloguj zapamiętane konto.");
+
         if !client.is_empty() {
             *client = uuid(client)?;
         }
@@ -423,11 +436,15 @@ impl Account {
         *self = Self::minecraft(app, &token)?;
         let mut msg = format!("Zalogowano jako {}", s(& self.id["auth_player_name"]));
         let refresh = s(&token["refresh_token"]);
+        if (!save||refresh.is_empty()) && !reference().is_empty(){
+            let _guard=vault()?;
+            if !reference().is_empty(){fs::remove_file(state().join("account.ref"))?;}
+        }
         if save {
             if refresh.is_empty() {
                 msg.push_str(". Microsoft nie udostępnił automatycznego odnawiania.")
             } else {
-                match remember(app, refresh) {
+                match remember(app, refresh,&self.id) {
                     Ok(r) => self.marker = r,
                     Err(_) => {
                         msg.push_str(
@@ -441,3 +458,5 @@ impl Account {
         Ok((msg, false))
     }
 }
+
+include!("accounts.rs");

@@ -45,7 +45,7 @@ Item {
         KumareButton {iconName:"refresh";tip:(launcher.english?"Refresh list":"Odśwież listę");enabled:!launcher.busy;onClicked:launcher.openMods(launcher.modKey)}
     }
     LiquidGlass {
-        id:bar; property QtObject motionbar: KumareMotion { target:bar; dx:0; dy:-8; zoom:0; lag:0;  };y:64;width:parent.width;height:76;radius:16;frosted:true
+        id:bar; property QtObject motionbar: KumareMotion { target:bar; dx:0; dy:-8; zoom:0; lag:0;  };y:72;width:parent.width;height:76;radius:16;subtle:true
         Row {
             x:10;anchors.verticalCenter:parent.verticalCenter;spacing:7
             KumareButton {plain:true;iconName:"chevron_left";tip:(launcher.english?"Previous profile":"Poprzedni profil");enabled:!launcher.busy&&panel.profiles.length>1;onClicked:panel.step(-1)}

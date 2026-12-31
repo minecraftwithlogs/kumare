@@ -26,7 +26,7 @@ QQ.Popup {
     function edit(item,preferred) {
         editing=item||null
         removing=false
-        memory=launcher.memory
+        memory=0
         preset="fast"
         problem=""
         loader=editing?.loader || preferred || ""
@@ -133,7 +133,7 @@ QQ.Popup {
         KumareText {visible:!dialog.editing;text:dialog.en?"RAM limit":"Limit pamięci RAM";font.pixelSize:13;color:"#c9c9c9"}
         MemoryPicker {
             visible:!dialog.editing;width:body.width;enabled:!launcher.busy
-            current:dialog.memory;onSelected:gb=>dialog.memory=gb
+            maxGB:launcher.presetMax;current:dialog.memory;onSelected:gb=>dialog.memory=gb
         }
         KumareText {visible:!dialog.editing;text:dialog.en?"Graphics preset":"Tryb grafiki";font.pixelSize:13;color:"#c9c9c9"}
         Row {

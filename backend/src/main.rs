@@ -14,6 +14,9 @@ use std::{
     thread, collections::HashMap,
 };
 use regex::Regex;
+mod metrics;
+mod network;
+mod performance;
 mod platform;
 mod storage;
 use storage::*;
@@ -93,7 +96,7 @@ const ART: [&str; 12] = [
 const BAD_PROFILE: &str = "Nieprawidłowe ustawienia profilu.";
 const UNKNOWN: &str = "Nieznany profil gry.";
 fn ram(x: &V) -> Option<u64> {
-    x.as_u64().or_else(|| s(x).parse().ok()).filter(|n| [2, 4, 6, 8, 12, 16].contains(n))
+    x.as_u64().or_else(|| s(x).parse().ok()).filter(|n| [0, 2, 3, 4, 6, 8, 12, 16].contains(n))
 }
 fn migrate(k: &str) -> String { k.into() }
 fn name<'a>(raw: &'a str, profiles: &V, editing: &str) -> Result<&'a str> {
@@ -177,6 +180,7 @@ fn catalog(profiles: &V, limits: &V, desktop: bool, _studio: bool) -> Vec<V> {
 }
 #[derive(Default)]
 struct Session {
+    monitor: metrics::Monitor,
     desktop: bool,
     account: auth::Account,
     games: HashMap<String, (Child, Instant)>,
@@ -219,12 +223,12 @@ impl Session {
         }
         result
     }
-    fn game(&mut self, key: &str, mem: u64) -> Result<()> {
-        if self.account.id.is_null() && !auth::reference().is_empty() {
+    fn game(&mut self, key: &str, mem: u64, zgc: bool,capture:bool) -> Result<()> {
+        if !self.desktop && self.account.id.is_null() && !auth::reference().is_empty() {
             self.account.restore()?
         }
         ensure!(! self.account.id.is_null(), auth::EXPIRED);
-        match engine::start(key, mem, Some(&self.account.id))? {
+        match engine::start(key, mem, zgc, Some(&self.account.identity()?),capture)? {
             engine::Started::Running(p) => {
                 self.games.insert(key.into(), (p, Instant::now()));
                 self.exits.remove(key);
@@ -242,6 +246,8 @@ impl Session {
     }
     fn run(&mut self, a: &V) -> Result<V> {
         let action = s(&a[0]);
+        if action=="metrics"{return Ok(self.monitor.read())}
+        if action=="network"{return Ok(network::delta(s(&a[1]),a[2]==true,a[3].as_u64(),a[4].as_u64()))}
         if action == "sessions" {
             return Ok(json!({ "sessions" : self.sessions("") }));
         }
@@ -257,7 +263,8 @@ impl Session {
                 profiles[k] = json!({ "name" : p["name"], "art" : p["art"] });
             }
         }
-        let default = ram(&old["ram"]).unwrap_or(4);
+        let default = if old["memoryByProfile"].is_object() { 0 } else { ram(&old["ram"]).unwrap_or(0) };
+        let mut collectors = json!({});
         for k in GAMES
             .iter()
             .map(|x| x.0)
@@ -270,6 +277,9 @@ impl Session {
             if !limits[&k].is_null() {
                 limits[k] = json!(ram(x).unwrap_or(default));
             }
+        }
+        for (k, v) in entries(&old["zgcProfiles"]) {
+            if !limits[k].is_null() && v == true { collectors[k] = json!(true); }
         }
         for (k, x) in entries(&old["backgrounds"]) {
             if !limits[k].is_null() && ART[..6].contains(&s(x)) {
@@ -332,7 +342,9 @@ impl Session {
         let mut error = false;
         let arg = s(&a[1]);
         let managed = game.starts_with("kumare");
+        let had_player=!self.account.id.is_null();
         self.account.validate();
+        if had_player && self.account.id.is_null() && action=="logout" {bail!(auth::EXPIRED)}
         match action {
             "list" => {}
             "video" => {
@@ -399,7 +411,9 @@ impl Session {
                 }
                 return Ok(
                     json!(
-                        { "coreOn":bundle::enabled(&dir,kind), "catalog":store::catalog(ver), "mods" : mods::list(&mods, managed, kind) ?, "folder" : uri(& dir),
+                        { "autoMiB":performance::auto(performance::total()), "presetMax":performance::total()/2048,
+            "zgc":collectors[&game] == true && performance::heap(ram(&limits[&game]).unwrap()) >= 8192,
+            "coreOn":bundle::enabled(&dir,kind), "catalog":store::catalog(ver), "mods" : mods::list(&mods, managed, kind) ?, "folder" : uri(& dir),
                         "game" : key, "message" : message }
                     ),
                 );
@@ -461,7 +475,7 @@ impl Session {
                     message = "Zapisano nazwę profilu.".into();
                 } else {
                     let _guard = locked(&instance(arg)?)?;
-                    for obj in [&mut profiles, &mut limits, &mut bg] {
+                    for obj in [&mut profiles, &mut limits, &mut bg, &mut collectors] {
                         obj.as_object_mut().unwrap().shift_remove(arg);
                     }
                     self.exits.remove(arg);
@@ -497,6 +511,11 @@ impl Session {
                 ensure!(! limits[& choice].is_null(), "Nieprawidłowe ustawienia gry.");
                 game = choice;
                 limits[&game] = json!(mem);
+                if let Some(on) = a[3].as_bool() {
+                    collectors[&game] = json!(on && performance::heap(mem) >= 8192);
+                }
+                if performance::heap(mem) < 8192 { collectors[&game] = json!(false); }
+                let mem = performance::heap(mem) as f64 / 1024.0;
                 if active != soul || game != original {
                     active = game.clone();
                 }
@@ -520,7 +539,7 @@ impl Session {
                         "{} {}", profiles[arg] ["name"].as_str().unwrap_or(builtin(arg)),
                         arg.split_once(':').unwrap().1
                     );
-                    let result = self.game(arg, ram(&limits[arg]).unwrap());
+                    let result = self.game(arg, ram(&limits[arg]).unwrap(), collectors[arg] == true,a[4]!=false);
                     let mut job = json!(
                         { "key" : arg, "title" : title, "time" : timestamp(), "ok" :
                         result.is_ok() }
@@ -545,8 +564,8 @@ impl Session {
             "verify" => {
                 if let engine::Started::Verified(msg) = engine::start(
                     &game,
-                    ram(&limits[&game]).unwrap(),
-                    None,
+                    ram(&limits[&game]).unwrap(), collectors[&game] == true,
+                    None,false,
                 )? {
                     message = msg;
                 }
@@ -577,6 +596,9 @@ impl Session {
                     self.account.validate()
                 }
             }
+            "offline-add"|"offline-use"|"offline-remove"|"premium-use"=>self.account.manage(action,arg)?,
+            "premium-switch"=>{ensure!(!arg.is_empty(),auth::EXPIRED); self.account.switch(arg)?;},
+            "premium-forget"=>self.account.forget(arg)?,
             "reload-appearance" => self.account.reload()?,
             "logout" => {
                 if self.account.logout().is_ok() {
@@ -612,7 +634,7 @@ impl Session {
         }
         let mut result = json!(
             { "backgrounds" : bg, "profiles" : profiles, "previous" : previous,
-            "memoryByProfile" : limits, "game" : game, "soul" : soul, "active" : active,
+            "zgcProfiles":collectors, "memoryByProfile" : limits, "game" : game, "soul" : soul, "active" : active,
             "history" : history, "engineVersion" : 3, "ram" : limits[& game], "client" :
             client, "version" : game.split_once(':').unwrap().1 }
         );
@@ -623,11 +645,13 @@ impl Session {
             write(&path, result.to_string())?
         }
         let extra = json!(
-            { "coreOn":bundle::enabled(&folder,releases::loader(&game)), "catalog":store::catalog(game.split_once(':').unwrap().1), "sessions" : self.sessions(& game), "items" : catalog(& profiles,& limits,
+            { "autoMiB":performance::auto(performance::total()), "presetMax":performance::total()/2048,
+            "zgc":collectors[&game] == true && performance::heap(ram(&limits[&game]).unwrap()) >= 8192,
+            "coreOn":bundle::enabled(&folder,releases::loader(&game)), "catalog":store::catalog(game.split_once(':').unwrap().1), "sessions" : self.sessions(& game), "items" : catalog(& profiles,& limits,
             self.desktop, studio), "message" : message, "error" : error,
             "installPending": pending, "authMeInstalled" : installed, "remembered":! auth::reference().is_empty(),
             "sessionSeconds" : self.account.seconds(), "appearance" : self.account
-            .id["appearance"], "player" : s(& self.account.id["auth_player_name"]),
+            .id["appearance"], "player":self.account.player(),"accounts":self.account.accounts(),
             "folder" : uri(& folder) }
         );
         result.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
@@ -636,7 +660,7 @@ impl Session {
     fn dispatch(&mut self, args: V) {
         match self.run(&args) {
             Ok(v) => emit(v),
-            Err(e) => emit(json!({ "error" : true, "message" : e.to_string() })),
+            Err(e) => emit(json!({ "error" : true, "message" : e.to_string(),"expired":self.account.id.is_null() && e.to_string()==auth::EXPIRED })),
         }
     }
 }

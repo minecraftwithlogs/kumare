@@ -38,7 +38,7 @@ Grid {
                     anchors.fill:parent;anchors.margins:7;clip:true
                     Image {
                         anchors.fill:parent
-                        source:Qt.resolvedUrl("art/silk/"+tile.index+".webp")
+                        source:tile.index===0?Qt.resolvedUrl("art/ink.png"):Qt.resolvedUrl("art/silk/"+tile.index+".webp")
                         sourceSize.width:640;asynchronous:true
                         fillMode:Image.PreserveAspectCrop
                         scale:tile.previewing?1.12:1.06
@@ -52,7 +52,7 @@ Grid {
                     }
                     Rectangle {
                         anchors.fill:parent
-                        color:Qt.alpha(grid.launcher.accent,grid.launcher.effects.theme===0?0:.14)
+                        color:Qt.alpha(grid.launcher.accent,.13)
                     }
                     Loader {
                         anchors.fill:parent
@@ -64,6 +64,11 @@ Grid {
                         sourceComponent:Silk {
                             launcher:grid.launcher;style:tile.index;preview:true;corner:0
                         }
+                    }
+                    Rectangle {
+                        visible:tile.index===0
+                        x:9;y:9;width:65;height:26;radius:10;color:"#ad08090d"
+                        KumareText {text:"Liquid";font.pixelSize:12;anchors.centerIn:parent}
                     }
                     Rectangle {
                         anchors.right:parent.right;anchors.top:parent.top;anchors.margins:9

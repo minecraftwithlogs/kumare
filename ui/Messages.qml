@@ -5,6 +5,11 @@ import QtQuick
 // Translate messages at the bridge boundary. Keep account, profile and file names intact.
 QtObject {
     readonly property var translations:({
+        "Użyj 3–16 liter A–Z, cyfr lub podkreśleń.":"Use 3–16 letters A–Z, digits or underscores.",
+        "Ten nick jest już na liście.":"This name is already in use.",
+        "Brak profilu offline.":"Offline profile unavailable.",
+        "Brak zapisanego konta.":"Saved account unavailable.",
+        "Wybierz inne konto.":"Choose a different account.",
         "Sprawdź katalog modów kumare.":"Check the kumare mods folder.",
         "Wybierz tryb wydajności.":"Choose a performance preset.",
         "Nieprawidłowa ścieżka moda kumare.":"Invalid kumare mod path.",

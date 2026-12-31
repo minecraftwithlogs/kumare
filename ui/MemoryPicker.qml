@@ -5,17 +5,22 @@ import QtQuick
 Row {
     id:row
     required property int current
+    required property int maxGB
+    readonly property var choices:[0,2,3,4,6,8,12,16].filter(n=>n<=row.maxGB || n===row.current)
     signal selected(int gb)
     spacing:6
     height:38
     Repeater {
-        model:[2,4,6,8,12,16]
+        model:row.choices
         KumareButton {
             required property int modelData
-            width:(row.width-row.spacing*5)/6;height:row.height
+            width:(row.width+row.spacing)/row.choices.length-row.spacing;height:row.height
             brand:row.current===modelData
-            text:modelData+" GB";size:row.width<500?12:14
-            onClicked:row.selected(modelData)
+            plain:!brand
+            ink:brand?"#0c1423":hovered||visualFocus?"white":"#b3bfd8"
+            onHoveredChanged:if(hovered)row.Window.window.cue(1)
+            text:modelData===0?"Auto":modelData+" GB";size:width<55?11:13
+            onClicked:{row.Window.window.cue(3);row.selected(modelData)}
         }
     }
 }

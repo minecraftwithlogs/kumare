@@ -109,7 +109,7 @@ Item {
         nameFilters:["Minecraft (*.jar *.JAR)"];fileMode:FileDialog.OpenFiles
         onAccepted:launcher.importJars(shop.targetKey,Array.from(selectedFiles,x=>x.toString()))
     }
-    KumareText {text:shop.en?"Mod store":"Sklep z modami";font.pixelSize:30;font.weight:Font.Bold;font.letterSpacing:-1}
+    KumareText {text:shop.en?"Mod store":"Sklep z modami";font.pixelSize:33;font.weight:Font.Bold;font.letterSpacing:-1}
     Row {
         y:55;spacing:10
         KumareText {text:"Minecraft";height:40;font.pixelSize:14;color:"#ced0db"}
@@ -233,7 +233,7 @@ Item {
     QQ.Popup {
         id:confirm;objectName:"storeConfirm";modal:true;focus:true;anchors.centerIn:parent
         width:Math.min(shop.width-36,510);padding:22;height:info.implicitHeight+44
-        background:Rectangle {radius:19;color:"#16171c";border.color:"#353640"}
+        background:Rectangle {radius:19;color:Qt.alpha(Qt.tint("#0b0b0e",Qt.alpha(Window.window?.accent || "white",0.064)),1)}
         contentItem:Column {
             id:info; property QtObject motioninfo: KumareMotion { target:info; dx:0; dy:12; zoom:.015; lag:0;  };spacing:13
             KumareText {width:parent.width;text:shop.selected?.name||"";font.pixelSize:22;font.weight:Font.Bold}

@@ -36,13 +36,15 @@ impl Tail {
             self.offset = meta.len().saturating_sub(WINDOW);
         }
         f.seek(SeekFrom::Start(self.offset))?;
-        let mut data = Vec::new();
+        if !reset && meta.len() == self.offset { return Ok(None); }
+        let mut data = Vec::with_capacity(meta.len().saturating_sub(self.offset).min(WINDOW) as usize);
         f.take(WINDOW).read_to_end(&mut data)?;
         if data.is_empty() && !reset {
             return Ok(None);
         }
         self.identity = id;
-        self.marker = data[data.len().saturating_sub(32)..].to_vec();
+        self.marker.clear();
+        self.marker.extend_from_slice(&data[data.len().saturating_sub(32)..]);
         let skip = reset && self.offset > 0;
         self.offset += data.len() as u64;
         let start = if skip {
@@ -53,10 +55,12 @@ impl Tail {
         self.partial.extend_from_slice(&data[start..]);
         let mut rows = self.partial.split(|b| *b == 10).rev();
         let last = rows.next().unwrap();
-        let last = last[..last.len().min(8192)].to_vec();
+        let tail_start = self.partial.len() - last.len();
         let mut lines = rows.take(500).map(clean).collect::<Vec<_>>();
         lines.reverse();
-        self.partial = last;
+        let tail_len = (self.partial.len()-tail_start).min(8192);
+        self.partial.copy_within(tail_start..tail_start+tail_len,0);
+        self.partial.truncate(tail_len);
         Ok(Some(json!({ "reset" : reset, "state" : "ready", "lines" : lines })))
     }
 }
@@ -72,9 +76,11 @@ fn clean(row: &[u8]) -> String {
             .unwrap()
     });
     let text = String::from_utf8_lossy(&row[..row.len().min(8192)]);
-    SECRET
-        .replace_all(&ANSI.replace_all(text.trim_end_matches('\r'), ""), "$1[redacted]")
-        .into_owned()
+    let stripped = ANSI.replace_all(text.trim_end_matches('\r'), "");
+    match SECRET.replace_all(&stripped, "$1[redacted]") {
+        std::borrow::Cow::Owned(s) => s,
+        std::borrow::Cow::Borrowed(_) => stripped.into_owned(),
+    }
 }
 pub fn follow(key: &str) -> Result<()> {
     ensure!(key.starts_with("kumare") && valid(key), "Nieobsługiwany profil.");
@@ -104,6 +110,20 @@ pub fn follow(key: &str) -> Result<()> {
         }
         thread::sleep(Duration::from_millis(400))
     }
+}
+#[test]
+fn incremental_log() -> Result<()> {
+    let dir = tempfile::tempdir()?;
+    let path = dir.path().join("latest.log");
+    fs::write(&path, "first\npass")?;
+    let mut tail = Tail::default();
+    assert_eq!(tail.poll(&path)?.unwrap()["lines"], json!(["first"]));
+    assert!(tail.poll(&path)?.is_none());
+    fs::write(&path, "first\npassword=hidden\n")?;
+    assert_eq!(tail.poll(&path)?.unwrap()["lines"], json!(["password=[redacted]"]));
+    fs::write(&path, "new\n")?;
+    assert_eq!(tail.poll(&path)?.unwrap()["lines"], json!(["new"]));
+    Ok(())
 }
 #[test]
 fn secrets() {

@@ -1,6 +1,7 @@
 ﻿Kumare dla Windows x64 • projekt Rust + Qt 6
 
-To kod źródłowy. Plik Kumare.exe powstanie po kompilacji na Windows.
+Aby uzyskać gotowy plik Kumare.exe, rozpakuj cały ZIP i uruchom Assemble.cmd.
+Skrypt zweryfikuje sumę SHA-256. Następnie otwórz Kumare.exe.
 Program i lokalna kompilacja nie wymagają Pythona ani WSL.
 
 Budowanie na Windows 10/11 x64

@@ -19,13 +19,13 @@ LiquidGlass {
     readonly property string display:shown<0?(current||"—"):labels[shown]??(choices[shown]+suffix)
     signal change(string choice)
 
-    radius:15
+    radius:14;subtle:true
     hot:hover.hovered
     focused:slider.visualFocus||toggle.visualFocus
     HoverHandler {id:hover}
     Glyph {
         x:16;anchors.verticalCenter:heading.verticalCenter
-        text:tile.symbol;color:"#c4c6cf";font.pixelSize:20
+        text:tile.symbol;color:tile.accent;font.pixelSize:20
     }
     KumareText {
         id:heading; property QtObject motionheading: KumareMotion { target:heading; dx:0; dy:0; zoom:0; lag:0; hot:hover.hovered; shift:3 }
@@ -36,7 +36,7 @@ LiquidGlass {
     KumareText {
         id:readout; property QtObject motionreadout: KumareMotion { target:readout; dx:0; dy:0; zoom:0; lag:0; watch:tile.selected };visible:!tile.binary
         anchors.right:parent.right;anchors.rightMargin:17;anchors.verticalCenter:heading.verticalCenter
-        text:tile.display;font.pixelSize:14;color:"#d2d2d2"
+        text:tile.display;font.pixelSize:14;color:tile.accent
     }
     QQ.AbstractButton {
         id:toggle; property QtObject motiontoggle: KumareMotion { target:toggle; dx:0; dy:0; zoom:0; lag:0; watch:tile.selected };visible:tile.binary
@@ -87,7 +87,7 @@ LiquidGlass {
         onMoved:if (!pressed) commit()
         background:Rectangle {
             x:slider.leftPadding;y:(slider.height-height)/2
-            width:slider.availableWidth;height:4;radius:2;color:"#393939"
+            width:slider.availableWidth;height:4;radius:2;color:Qt.alpha(Qt.tint("#0b0b0e",Qt.alpha(Window.window?.accent || "white",0.19)),0.94)
             Rectangle {width:parent.width*slider.visualPosition;height:4;radius:2;color:tile.accent}
         }
         handle:Rectangle {

@@ -19,8 +19,8 @@ import QtQuick.Controls as QQ
         readonly property real corner: systemCorners || visibility===Window.Maximized ? 0 : Math.round(Math.min(38,height*.057))
         readonly property bool animate: active && visibility!==Window.Minimized
         visible: true
-        readonly property int fixedWidth: Math.min(960, Math.max(860, Screen.desktopAvailableWidth - 36))
-        readonly property int fixedHeight: Math.min(620, Math.max(575, Screen.desktopAvailableHeight - 36))
+        readonly property int fixedWidth: Math.min(1080, Math.max(860, Screen.desktopAvailableWidth - 36))
+        readonly property int fixedHeight: Math.min(700, Math.max(575, Screen.desktopAvailableHeight - 36))
         width: fixedWidth; height: fixedHeight
         minimumWidth: fixedWidth; maximumWidth: fixedWidth
         minimumHeight: fixedHeight; maximumHeight: fixedHeight
@@ -38,36 +38,64 @@ import QtQuick.Controls as QQ
         Settings {
             id:preferences
             location:menuFile
-            property bool sound:false
+            property bool sound:true
             property bool gameSounds:true
-            property bool english:false
+            property bool showMonitor:false
+            property bool captureTraffic:true
+            property bool megabits:false
+            property bool english:true
             property int wallpaper:0
+            property bool valleyMenu:false
             property int theme:0
+            property string customColor:"#fc8768"
             property bool pulse:true
             property int motionMode:1
         }
-        readonly property var tones:["#eeeeee","#ff99cb","#85baff","#c2a0ff","#75e5c4","#ffbf74"]
-        property color accent:tones[preferences.theme] || tones[0]
-        Behavior on accent {ColorAnimation {duration:320;easing.type:Easing.InOutCubic}}
+        readonly property var tones:["#abc7ff","#ff99cb","#85baff","#c2a0ff","#75e5c4","#ffbf74","#ff736d","#bfeb71","#41dadb","#e692ff","#fedd69","#eeeeee"]
+        readonly property color savedColor:preferences.theme===-1?preferences.customColor:(tones[preferences.theme]||tones[0])
+        readonly property color rawColor:themes.visible?themes.draft:savedColor
+        function surface(lightness,opacity){
+            return Qt.alpha(Qt.tint("#09090b",Qt.alpha(rawColor,lightness)),opacity)
+        }
+        function legible(c){
+            const v=.2126*c.r+.7152*c.g+.0722*c.b
+            return v<.61?Qt.tint(c,Qt.rgba(1,1,1,(.61-v)/(1-v))):c
+        }
+        property color accent:legible(rawColor)
+        Behavior on accent {enabled:!themes.visible&&preferences.motionMode!==0;ColorAnimation {duration:220;easing.type:Easing.InOutCubic}}
         property alias pageContent:screen
         property alias frostTexture:wallpaperTexture
         Image {
             id:wallpaperTexture
             visible:false;smooth:true
-            source:GraphicsInfo.api===GraphicsInfo.Software?"":"art/silk/"+Math.max(0,Math.min(5,preferences.wallpaper))+".webp"
+            source:GraphicsInfo.api===GraphicsInfo.Software?"":preferences.wallpaper===0?"art/ink.png":"art/silk/"+Math.max(0,Math.min(5,preferences.wallpaper))+".webp"
             sourceSize:Qt.size(96,54)
         }
         function setTheme(i){
-            if(i<0||i>=tones.length)return
+            if(i< -1||i>=tones.length)return
             preferences.theme=i
             preferences.sync()
             tap()
         }
         function openThemes(){themes.open()}
-        ThemePicker {id:themes;launcher:win;parent:win.contentItem}
-        function tap() {
-            if (sound) helper.tap()
+        function openMemorySection(){enginePanel.jumpTo(0)}
+        function cycleWallpaper(delta){
+            preferences.wallpaper=(preferences.wallpaper+delta+6)%6
+            preferences.sync()
+            tap()
         }
+        Shortcut {enabled:win.shortcuts&&win.page===0;sequence:"Alt+Right";onActivated:win.cycleWallpaper(1)}
+        Shortcut {enabled:win.shortcuts&&win.page===0;sequence:"Alt+Left";onActivated:win.cycleWallpaper(-1)}
+        ThemePicker {id:themes;launcher:win;parent:win.contentItem}
+        property double lastCue:0
+        function cue(kind) {
+            if(!sound || !active)return
+            const now=Date.now()
+            if(now-lastCue<(kind===1?185:kind===0?36:0))return
+            lastCue=now
+            helper.cue(kind)
+        }
+        function tap() {cue(0)}
         function navigate(target) {
             tap()
             if (!busy && target!==page) {engineNote="";engineError=false}
@@ -81,10 +109,17 @@ import QtQuick.Controls as QQ
             else page=target
         }
         property bool busy: true
-        property int memory: 4
+        property int memory: 0
+        property int autoMiB: 3072
+        property int presetMax: 4
+        property bool zgc: false
+        readonly property real heapGB: memory || autoMiB/1024
         property string version: "1.21.11"
         property string folderUrl: ""
         property string player: ""
+        property var accounts: ({})
+        property bool addingPremium:false
+        onPageChanged:if(page!==loginPage)addingPremium=false
         property var look: null
         onPlayerChanged:if (!player) look=null
         property var sessions: ({})
@@ -94,9 +129,17 @@ import QtQuick.Controls as QQ
         readonly property bool monitoring:Object.values(sessions).some(session=>session.exit===undefined)
         property string launchStep:""
         Timer {
-            interval:1000;repeat:true
+            interval:win.animate?1000:5000;repeat:true
             running:win.monitoring && helper.running && !win.busy
             onTriggered:helper.write(JSON.stringify(["sessions"])+"\n")
+        }
+        property var netInfo:({})
+        property var systemData:({})
+        Timer {
+            interval:1000;repeat:true;triggeredOnStart:true
+            running:win.visible && win.visibility!==Window.Minimized && (win.active||!win.monitoring) && win.page===0 && preferences.showMonitor && helper.running && !win.busy
+            onTriggered:helper.write(JSON.stringify(["metrics"])+"\n")
+            onRunningChanged:if(!running&&!win.busy)win.systemData=({})
         }
         property var mods: []
         property double sessionDeadline: 0
@@ -231,7 +274,7 @@ import QtQuick.Controls as QQ
             hideNote.stop()
             failed=false
             note=""
-            helper.write(JSON.stringify([action].concat(params || [game,soul,game]))+"\n")
+            helper.write(JSON.stringify([action].concat(params || (action==="game"?[game,soul,game,preferences.captureTraffic]:[game,soul,game])))+"\n")
         }
         function select(it) {
             if(busy) return
@@ -252,6 +295,8 @@ import QtQuick.Controls as QQ
             function onLine(data) {
                     try {
                         const obj=JSON.parse(data)
+                        if (obj.network){trafficView.receive(obj.network);return}
+                        if (obj.metrics) {win.systemData=obj.metrics;return}
                         if (obj.sessions) {
                             win.sessions=obj.sessions
                             if (!obj.items) return
@@ -296,15 +341,18 @@ import QtQuick.Controls as QQ
                             return
                         }
                         win.clearCode()
+                        if(obj.expired){win.player="";win.accounts={};win.page=win.loginPage}
                         const restore = obj.remembered && !obj.player && ["","restart","list"].includes(win.task)
                         if (obj.items) {
                             win.remembered=obj.remembered
+                            win.accounts=obj.accounts||{}
+                            if(!obj.error&&["offline-add","premium-switch","login","logout"].includes(win.task))nickField.clear()
                             win.items=obj.items
                             win.game=obj.game; win.soul=obj.soul;
-                            win.memory=obj.ram;win.version=obj.version;win.folderUrl=obj.folder;win.sessionDeadline=Date.now()+obj.sessionSeconds*1000;win.player=obj.player
+                            win.autoMiB=obj.autoMiB;win.presetMax=obj.presetMax;win.zgc=obj.zgc;win.memory=obj.ram;win.version=obj.version;win.folderUrl=obj.folder;win.sessionDeadline=Date.now()+obj.sessionSeconds*1000;win.player=obj.player
                             // Recreate the two image requests on a manual retry, even for unchanged URLs.
                             if (win.task==="reload-appearance") win.look=null
-                            if (!obj.player || !win.look || ["login","refresh"].includes(win.task))
+                            if (!obj.player || !win.look || ["login","refresh","premium-switch"].includes(win.task))
                                 win.look=obj.appearance || null
                             if (!win.clientLoaded || win.task==="login") {
                                 clientId.text=obj.client;win.customApp=!!obj.client;win.clientLoaded=true
@@ -314,8 +362,8 @@ import QtQuick.Controls as QQ
                             if (obj.error) profileDialog.problem=win.localize(obj.message)
                             else {profileDialog.close();win.page=0}
                         }
-                        if (obj.player && win.page===win.loginPage) win.page=0
-                        if (win.task==="logout" && !obj.error) win.page=win.loginPage
+                        if (obj.player && win.page===win.loginPage && (!win.addingPremium||win.task==="login")) win.page=win.addingPremium?1:0
+                        if (win.task==="logout" && !obj.error) win.page=1
                         if (((win.page===3 || win.page===1) && win.task!=="list") || obj.error || ["verify","login","logout","settings"].includes(win.task)) {
                             win.engineNote=obj.message;win.engineError=obj.error
                         }
@@ -344,7 +392,7 @@ import QtQuick.Controls as QQ
                     win.task=""
             }
             function onExited(code) {
-                win.player="";win.sessions={};win.clearCode();win.busy=false;win.task=""
+                win.player="";win.accounts={};win.netInfo={};win.sessions={};win.clearCode();win.busy=false;win.task=""
                 if(win.cancelling) {win.cancelling=false;win.busy=true;win.task="restart";win.engineNote=(win.english?"Sign-in canceled.":"Anulowano logowanie.");restart.start()}
                 else win.feedback((win.english?"Lost connection to the launcher. Click again to reconnect.":"Utracono połączenie z launcherem. Kliknij ponownie, aby się połączyć."),true)
             }
@@ -363,7 +411,7 @@ import QtQuick.Controls as QQ
         Rectangle {
             id:screen
             anchors.fill:parent
-            color:win.page===win.loginPage?"transparent":"#000000"
+            color:win.page===win.loginPage?"transparent":"#090a0f"
             radius:win.corner;antialiasing:true
             Login {
                 id:loginView
@@ -372,44 +420,217 @@ import QtQuick.Controls as QQ
                 onSignIn:win.beginLogin()
                 onCancelSignIn:win.cancelLogin()
             }
-            Sidebar {
-                id:rail; property QtObject motionrail: KumareMotion { target:rail; dx:-12; dy:0; zoom:0; lag:0;  }
+            Silk {
+                id:wall;anchors.fill:parent;launcher:win;immersive:true;corner:win.corner
                 visible:win.page!==win.loginPage
-                width:72;height:parent.height
-                launcher:win
+            }
+            Rectangle {
+                anchors.fill:parent;radius:win.corner;antialiasing:true
+                visible:win.page!==win.loginPage&&win.page!==0
+                gradient:Gradient {orientation:Gradient.Horizontal
+                    GradientStop {position:0;color:win.surface(0.025,0.94)}
+                    GradientStop {position:.54;color:win.surface(0.044,0.85)}
+                    GradientStop {position:1;color:win.surface(0.044,0.66)}
+                }
             }
             Item {
                 id:header; property QtObject motionheader: KumareMotion { target:header; dx:0; dy:-8; zoom:0; lag:0;  }
                 visible:win.page!==win.loginPage
-                x:rail.width;width:parent.width-x;height:58
+                z:2
+                width:parent.width;height:win.page===0?78:72
                 MouseArea {
                     anchors.fill:parent
                     onPressed:win.startSystemMove()
                 }
-                KumareText {
-                    x:24;anchors.verticalCenter:parent.verticalCenter
-                    text:"kumare";font.weight:Font.Bold;font.pixelSize:19;font.letterSpacing:-.6
+                Row {
+                    x:win.width>950?38:24;anchors.verticalCenter:parent.verticalCenter;spacing:9
+                    Image {source:"art/peak.png";width:34;height:34;mipmap:true;anchors.verticalCenter:parent.verticalCenter}
+                    KumareText {text:"kumare";font.pixelSize:22;font.bold:true;font.letterSpacing:-.9;anchors.verticalCenter:parent.verticalCenter}
                 }
                 Row {
-                    anchors.right:parent.right;anchors.rightMargin:13;anchors.verticalCenter:parent.verticalCenter;spacing:2
+                    anchors.centerIn:parent;anchors.horizontalCenterOffset:win.page===0?0:-38;spacing:win.width>950?13:2
+                    Repeater {
+                        model:win.english?["Home","Mods","Mod store","Live logs","Network"]:["Start","Mody","Sklep","Logi","Sieć"]
+                        QQ.AbstractButton {
+                            id:navItem;required property int index;required property string modelData
+                            text:modelData;Accessible.name:text;hoverEnabled:true;height:40;width:caption.implicitWidth+(win.width>950?18:16)
+                            background:Rectangle {
+                                radius:12;color:win.accent
+                                opacity:navItem.down?.2:navItem.hovered||navItem.visualFocus?.11:0
+                                Behavior on opacity {NumberAnimation{duration:160}}
+                            }
+                            contentItem:KumareText {id:caption;text:navItem.text;horizontalAlignment:Text.AlignHCenter;font.pixelSize:13;font.weight:Font.DemiBold
+                                color:navItem.hovered||navItem.visualFocus||[0,4,5,2,7][navItem.index]===win.page?"white":"#afb4c3"
+                                Behavior on color {ColorAnimation{duration:160}}}
+                            HoverHandler {cursorShape:Qt.PointingHandCursor}
+                            onHoveredChanged:if(hovered)win.cue(1)
+                            onClicked:win.navigate([0,4,5,2,7][index])
+                            Rectangle {width:6;height:6;radius:3;color:win.accent;anchors.horizontalCenter:parent.horizontalCenter;y:36
+                                scale:navItem.hovered||navItem.visualFocus||[0,4,5,2,7][navItem.index]===win.page?1:0
+                                Behavior on scale {enabled:home.moving;NumberAnimation{duration:190;easing.type:Easing.OutBack}}}
+                        }
+                    }
+                }
+                Row {
+                    anchors.right:parent.right;anchors.rightMargin:14;anchors.verticalCenter:parent.verticalCenter;spacing:0
+                    KumareButton {visible:win.page!==0;width:win.width>950?40:36;plain:true;iconName:"person";iconSize:21;ink:win.page===1?win.accent:"#e2e8fb";tip:win.english?"Account":"Konto";onClicked:win.navigate(1)}
+                    KumareButton {visible:win.page!==0;width:win.width>950?40:36;plain:true;iconName:"settings";iconSize:20;ink:win.page===3?win.accent:"#e2e8fb";tip:win.english?"Settings":"Ustawienia";onClicked:win.navigate(3)}
                     KumareButton {
-                        width:40;plain:true;iconName:"search";iconSize:21;ink:"#cacaca"
+                        plain:true;width:36;height:34;anchors.verticalCenter:parent.verticalCenter;iconName:"search";iconSize:18;ink:"#ccccd2"
+                        text:"";size:12
                         tip:win.english?"Quick actions (Ctrl+K)":"Szybkie akcje (Ctrl+K)"
                         enabled:!win.busy;onClicked:quick.open()
                     }
-                    KumareButton {width:40;plain:true;iconName:"palette";iconSize:21;ink:win.accent;tip:win.english?"Themes (Ctrl+T)":"Motywy (Ctrl+T)";onClicked:win.openThemes()}
-                    KumareButton {width:40;plain:true;iconName:"remove";iconSize:19;ink:"#bfbfbf";tip:win.english?"Minimize":(win.english?"Minimize":"Minimalizuj");onClicked:win.showMinimized()}
-                    KumareButton {width:40;plain:true;iconName:"close";iconSize:18;ink:"#bfbfbf";tip:win.english?"Close":(win.english?"Close":"Zamknij");onClicked:Qt.quit()}
+                    KumareButton {width:win.width>950?40:36;plain:true;iconName:"palette";iconSize:21;ink:win.accent;tip:win.english?"Themes (Ctrl+T)":"Motywy (Ctrl+T)";onClicked:win.openThemes()}
+                    KumareButton {width:win.width>950?40:36;plain:true;iconName:"remove";iconSize:19;ink:"#bfbfbf";tip:win.english?"Minimize":(win.english?"Minimize":"Minimalizuj");onClicked:win.showMinimized()}
+                    KumareButton {width:win.width>950?40:36;plain:true;iconName:"close";iconSize:18;ink:"#bfbfbf";tip:win.english?"Close":(win.english?"Close":"Zamknij");onClicked:Qt.quit()}
                 }
             }
             Home {
                 id:home;visible:win.page===0
-                x:rail.width+24;y:header.height;width:parent.width-x-25;height:parent.height-y-21
+                anchors.fill:parent;backdrop:wall
                 launcher:win
             }
             Scene {
+                id:trafficView;shown:win.page===7
+                x:win.width>950?48:30;width:parent.width-2*x;y:header.height+10;height:parent.height-y-24
+                readonly property bool en:win.english
+                readonly property var snapshot:win.netInfo.key===win.game?win.netInfo:({})
+                property int filterIndex:0
+                property bool paused:false
+                property string query:searchHost.text.toLowerCase().trim()
+                property var allEvents:[]
+                ListModel {id:shownEvents}
+                function matches(e) {
+                    if(filterIndex===1&&(e.kind==="IN"||e.kind==="OUT"))return false
+                    if(filterIndex===2&&e.kind!=="OUT")return false
+                    if(filterIndex===3&&e.kind!=="IN")return false
+                    return !query || (e.host+":"+e.port+" "+e.kind).toLowerCase().includes(query)
+                }
+                function rebuild(){
+                    shownEvents.clear()
+                    for(const e of allEvents)if(matches(e))shownEvents.append(e)
+                }
+                onFilterIndexChanged:rebuild()
+                onQueryChanged:rebuild()
+                function receive(msg){
+                    if(msg.unchanged || msg.key!==win.game)return
+                    const recent=msg.events||[]
+                    if(msg.incremental&&win.netInfo.key===msg.key&&win.netInfo.pid===msg.pid){
+                        allEvents=recent.concat(allEvents).slice(0,300)
+                        const cutoff=allEvents.length?allEvents[allEvents.length-1].seq:0
+                        while(shownEvents.count&&shownEvents.get(shownEvents.count-1).seq<cutoff)shownEvents.remove(shownEvents.count-1)
+                        const top=netList.atYBeginning
+                        for(let i=recent.length-1;i>=0;--i)if(matches(recent[i]))shownEvents.insert(0,recent[i])
+                        if(top)netList.positionViewAtBeginning()
+                    }else{
+                        allEvents=recent
+                        rebuild()
+                    }
+                    win.netInfo={key:msg.key,pid:msg.pid,cursor:msg.cursor,up:msg.up,down:msg.down}
+                }
+                Connections {
+                    target:win
+                    function onGameChanged(){
+                        win.netInfo={}
+                        trafficView.allEvents=[]
+                        shownEvents.clear()
+                        trafficView.paused=false
+                        if(win.page===7)trafficView.poll(false)
+                    }
+                }
+
+                function bytes(n){
+                    if(!n)return "0 B"
+                    const i=Math.min(3,Math.floor(Math.log(n)/Math.log(1000)))
+                    return (n/Math.pow(1000,i)).toFixed(i===0?0:1)+" "+["B","KB","MB","GB"][i]
+                }
+                function poll(clear){
+                    if(!win.busy&&helper.running)helper.write(JSON.stringify(["network",win.game,clear,snapshot.pid??null,snapshot.cursor??null])+"\n")
+                }
+                Timer {
+                    interval:win.active?1000:4000;repeat:true;triggeredOnStart:true
+                    running:win.page===7&&!trafficView.paused&&!win.busy&&helper.running&&win.visibility!==Window.Minimized
+                    onTriggered:trafficView.poll(false)
+                }
+                KumareText {text:win.english?"Minecraft network":"Sieć Minecrafta";font.pixelSize:32;font.weight:Font.Bold;font.letterSpacing:-1}
+                Row {
+                    anchors.right:parent.right;spacing:6
+                    KumareButton {
+                        height:36;size:12;iconSize:16;iconName:preferences.captureTraffic?"radio_button_checked":"radio_button_unchecked"
+                        text:preferences.captureTraffic?(win.english?"Capture on":"Zapis włączony"):(win.english?"Capture off":"Zapis wyłączony")
+                        tip:win.english?"Apply to the next game launch":"Zastosuj przy kolejnym uruchomieniu gry"
+                        enabled:!win.busy
+                        onClicked:{preferences.captureTraffic=!preferences.captureTraffic;preferences.sync()}
+                    }
+                    KumareButton {height:36;size:13;iconName:trafficView.paused?"play_arrow":"pause";text:trafficView.paused?(win.english?"Resume":"Wznów"):(win.english?"Pause":"Wstrzymaj");onClicked:trafficView.paused=!trafficView.paused}
+                    KumareButton {height:36;size:13;iconName:"delete";text:win.english?"Clear":"Wyczyść";enabled:!win.busy;onClicked:trafficView.poll(true)}
+                }
+                KumareText {y:42;width:parent.width;color:"#a9a9b0";font.pixelSize:13;text:win.picked.title+"   ·   "+(win.inGame?(win.english?"Running":"Uruchomiona"):(win.english?"Game stopped":"Gra wyłączona"))}
+                Row {
+                    y:79;width:parent.width;spacing:12
+                    Repeater {
+                        model:2
+                        Rectangle {
+                            required property int index
+                            width:(trafficView.width-12)/2;height:76;radius:15;color:win.surface(0.125,0.73)
+                            Glyph {x:18;anchors.verticalCenter:parent.verticalCenter;text:index===0?"south":"north"}
+                            KumareText {x:53;y:13;font.pixelSize:12;color:"#bbbbc2";text:index===0?(win.english?"Received":"Odebrano"):(win.english?"Sent":"Wysłano")}
+                            KumareText {x:53;y:31;font.pixelSize:20;font.weight:Font.DemiBold;text:trafficView.bytes(index===0?trafficView.snapshot.down:trafficView.snapshot.up)}
+                        }
+                    }
+                }
+                QQ.TextField {
+                    id:searchHost;anchors.right:parent.right;y:171;height:34;width:Math.min(275,trafficView.width-filters.width-14)
+                    placeholderText:win.english?"Search host, port or event":"Szukaj adresu, portu lub typu"
+                    placeholderTextColor:"#9a9aa4";font.family:"Poppins";font.pixelSize:12;leftPadding:34;color:"white";selectByMouse:true
+                    background:Rectangle {radius:11;color:win.surface(0.14,0.72);border.color:searchHost.activeFocus?win.accent:"transparent"}
+                    Glyph {x:9;anchors.verticalCenter:parent.verticalCenter;text:"search";font.pixelSize:17;color:"#bcbcc4"}
+                }
+                Row {
+                    id:filters;y:171;spacing:6
+                    Repeater {
+                        model:win.english?["All","HTTP / TLS","Sent","Received"]:["Wszystko","HTTP / TLS","Wysłano","Odebrano"]
+                        KumareButton {required property int index;required property string modelData;text:modelData;size:13;height:34;brand:trafficView.filterIndex===index;onClicked:trafficView.filterIndex=index}
+                    }
+                }
+                Rectangle {
+                    y:220;width:parent.width;height:parent.height-y-56;color:win.surface(0.05,0.68);radius:18
+                    component Line:Item {
+                        property var itemInfo:null
+                        HoverHandler {id:lineHover}
+                        Rectangle {anchors.fill:parent;visible:!!parent.itemInfo&&lineHover.hovered;color:"#17171b";radius:8}
+                        Hint {visible:!!parent.itemInfo&&lineHover.hovered;text:parent.itemInfo?.host||""}
+                        height:38
+
+                        KumareText {height:parent.height;font.pixelSize:12;color:itemInfo?"#dedee4":"#98989f";x:15;text:itemInfo?Qt.formatTime(new Date(itemInfo.time*1000),"HH:mm:ss"):(win.english?"Time":"Czas")}
+                        KumareText {height:parent.height;font.pixelSize:12;color:itemInfo?"#dedee4":"#98989f";x:105;text:itemInfo?itemInfo.kind:(win.english?"Event":"Zdarzenie")}
+                        KumareText {height:parent.height;font.pixelSize:12;color:itemInfo?"#dedee4":"#98989f";x:200;width:parent.width-390;text:itemInfo?itemInfo.host+":"+itemInfo.port:(win.english?"Remote host":"Adres zdalny")}
+                        KumareText {height:parent.height;font.pixelSize:12;color:itemInfo?"#dedee4":"#98989f";x:parent.width-176;text:itemInfo?itemInfo.count.toString():(win.english?"Count":"Liczba")}
+                        KumareText {height:parent.height;font.pixelSize:12;color:itemInfo?"#dedee4":"#98989f";anchors.right:parent.right;anchors.rightMargin:18;text:itemInfo?(itemInfo.bytes?trafficView.bytes(itemInfo.bytes):"—"):"Transfer"}
+                    }
+                    Line {width:parent.width}
+                    Rectangle {y:38;height:1;width:parent.width;color:"#262629"}
+                    ListView {
+                        id:netList;y:39;width:parent.width;height:parent.height-y-6;clip:true
+                        model:shownEvents;reuseItems:true
+                        delegate:Line {required property var model;width:netList.width;itemInfo:model}
+                        QQ.ScrollBar.vertical:QQ.ScrollBar {}
+                    }
+                    KumareText {
+                        anchors.centerIn:parent;color:"#b5b5bc";visible:!netList.count;font.pixelSize:14
+                        text:trafficView.allEvents.length?(win.english?"No matching events":"Brak pasujących zdarzeń"):win.inGame?(win.english?"Waiting for events…":"Czekam na zdarzenia…"):(win.english?"Launch this profile from Kumare to see traffic.":"Uruchom ten profil w Kumare, żeby zobaczyć ruch.")
+                    }
+                }
+                KumareText {
+                    anchors.bottom:parent.bottom;width:parent.width;height:47;wrapMode:Text.WordWrap;font.pixelSize:12;color:"#a6a6af"
+                    text:!preferences.captureTraffic?(win.english?"Capture will be off for the next launch. Minecraft will run without the network recorder.":"Przy następnym uruchomieniu Minecraft będzie działać bez rejestratora sieci."):win.english?"Last 300 events in memory. HTTP(S) shows Java connection attempts. IN and OUT group socket operations by host and port. Some mods use other network libraries.":"Ostatnie 300 zdarzeń w pamięci. HTTP(S) pokazuje próby połączeń Javy. IN i OUT grupują operacje według adresu i portu. Część modów korzysta z innych bibliotek."
+                }
+            }
+
+            Scene {
                 shown:win.page===2
-                x:home.x;width:home.width;y:header.height;height:home.height
+                x:win.width>950?48:30;width:parent.width-2*x;y:header.height+10;height:parent.height-y-24
                 Loader {
                     id:logLoader
                     anchors.fill:parent
@@ -419,18 +640,18 @@ import QtQuick.Controls as QQ
             }
             Scene {
                 shown:win.page===5
-                x:home.x;width:home.width;y:header.height;height:home.height
+                x:win.width>950?48:30;width:parent.width-2*x;y:header.height+10;height:parent.height-y-24
                 Store {id:shop;launcher:win;anchors.fill:parent}
             }
             Scene {
                 shown:win.page===4
-                x:home.x; width:home.width; y:header.height;height:home.height
+                x:win.width>950?48:30;width:parent.width-2*x;y:header.height+10;height:parent.height-y-24
                 Mods {id:modsPanel;launcher:win;anchors.fill:parent}
             }
             Scene {
                 id:enginePanel
                 shown:win.page===3
-                x:home.x;width:home.width;y:header.height;height:home.height
+                x:win.width>950?48:30;width:parent.width-2*x;y:header.height+10;height:parent.height-y-24
                 property bool pendingVideo:false
                 function refreshVideo() {
                     pendingVideo=true
@@ -475,7 +696,7 @@ import QtQuick.Controls as QQ
                 KumareText {
                     id:settingsTitle; property QtObject motionsettingsTitle: KumareMotion { target:settingsTitle; dx:-12; dy:0; zoom:0; lag:0;  }
                     text:win.english?"Settings":"Ustawienia"
-                    font.pixelSize:26;font.weight:Font.DemiBold;font.letterSpacing:-.6
+                    font.pixelSize:34;font.weight:Font.Bold;font.letterSpacing:-1
                 }
                 KumareText {
                     anchors.left:settingsTitle.right;anchors.leftMargin:18
@@ -487,20 +708,16 @@ import QtQuick.Controls as QQ
                 }
                 component SectionTitle:Row {
                     required property string title
-                    width:parent.width;height:26;spacing:14
+                    width:parent.width;height:27;spacing:14
                     KumareText {
                         id:caption;text:parent.title.toUpperCase();font.letterSpacing:1.3
-                        font.weight:Font.DemiBold;font.pixelSize:12;color:"#c4c6cf"
-                        anchors.verticalCenter:parent.verticalCenter
-                    }
-                    Rectangle {
-                        width:parent.width-caption.width-parent.spacing;height:1;color:"#252525"
+                        font.weight:Font.DemiBold;font.pixelSize:11;color:win.accent
                         anchors.verticalCenter:parent.verticalCenter
                     }
                 }
                 Row {
                     id: sections
-                    y:44; width:parent.width-12; spacing:6
+                    y:50; width:parent.width-12; spacing:26
                     readonly property real pos:settingsScroll.contentY+3
                     readonly property int current:settingsScroll.atYEnd && pos>4 ? 3 :
                         pos>=wallHeading.y?3:pos>=menuHeading.y?2:pos>=graphicsHeading.y?1:0
@@ -508,24 +725,22 @@ import QtQuick.Controls as QQ
                         model:4
                         KumareButton {
                             required property int index
-                            width:(sections.width-18)/4; height:36
+                            width:implicitWidth-22; height:40;plain:true
+                            ink:active||hovered||visualFocus?win.accent:"#b4bdd0"
+                            background:Item {}
+                            onHoveredChanged:if(hovered)win.cue(1)
                             size:13
                             text:(win.english?["Profile","Graphics","Launcher","Wallpapers"]:["Profil","Grafika","Launcher","Tapety"])[index]
                             iconName:["person","tune","volume_up","wallpaper"][index]
                             iconSize:18
                             active:index===sections.current
-                            onClicked:enginePanel.jumpTo(index)
+                            onClicked:{win.cue(2);enginePanel.jumpTo(index)}
                         }
                     }
                 }
-                Rectangle {
-                    y:82; x:sections.current*(width+24)+9
-                    height:2; radius:1; color:win.accent; width:(sections.width-18)/4-18
-                    Behavior on x { NumberAnimation { duration:preferences.motionMode===0?0:preferences.motionMode===2?95:190; easing.type:Easing.OutCubic } }
-                }
                 Flickable {
                     id:settingsScroll
-                    y:93;width:parent.width;height:parent.height-y
+                    y:103;width:parent.width;height:parent.height-y
                     clip:true;contentWidth:width;contentHeight:settingsStack.height+24
                     flickableDirection:Flickable.VerticalFlick
                     boundsBehavior:Flickable.StopAtBounds
@@ -554,7 +769,7 @@ import QtQuick.Controls as QQ
                         id:settingsStack; property QtObject motionsettingsStack: KumareMotion { target:settingsStack; dx:0; dy:12; zoom:0; lag:55;  }
                         width:Math.min(1040,settingsScroll.width-19)
                         x:Math.round((settingsScroll.width-19-width)/2)
-                        spacing:8
+                        spacing:12
                         SectionTitle {id:profileHeading;title:win.english?"Minecraft profile":"Profil Minecraft"}
                         ProfileSettings {id:settingsProfile;launcher:win;width:parent.width;height:implicitHeight}
                         Item {width:1;height:2}
@@ -598,23 +813,31 @@ import QtQuick.Controls as QQ
                         }
                         Item {width:1;height:2}
                         SectionTitle {id:wallHeading;title:win.english?"Wallpapers":"Tapety"}
+                        Row {
+                            spacing:14;height:42
+                            KumareText {height:42;text:win.english?"Minecraft main menu":"Menu główne Minecraft";font.pixelSize:14}
+                            KumareButton {size:12;brand:!preferences.valleyMenu;text:win.english?"Match launcher":"Jak w launcherze"
+                                onClicked:{preferences.valleyMenu=false;preferences.sync();win.cue(3)}}
+                            KumareButton {size:12;brand:preferences.valleyMenu;text:win.english?"Windmill":"Wiatrak"
+                                onClicked:{preferences.valleyMenu=true;preferences.sync();win.cue(3)}}
+                        }
                         Wallpapers {
                             id:wallpapers;launcher:win;inView:y<settingsScroll.contentY+settingsScroll.height && y+height>settingsScroll.contentY;width:parent.width;height:Math.round(width*.39)
                         }
                         KumareText {
                             width:parent.width;wrapMode:Text.WordWrap;font.pixelSize:13;color:"#bdbdc7"
-                            text:win.english?"Restart Minecraft to apply the new wallpaper in game.":"Uruchom Minecrafta ponownie, żeby zmienić tapetę w grze."
+                            text:win.english?"Minecraft 26.2 applies the menu theme on restart.":"Minecraft 26.2 zastosuje motyw menu po ponownym uruchomieniu."
                         }
                     }
                 }
             }
             Scene {
                 id:accountPanel;shown:win.page===1
-                x:home.x;width:home.width;y:header.height;height:home.height
+                x:win.width>950?48:30;width:parent.width-2*x;y:header.height+10;height:parent.height-y-24
                 readonly property int inset:24
-                KumareText {text:(win.english?"Account":"Konto");font.pixelSize:30;font.weight:Font.Bold}
+                KumareText {text:(win.english?"Account":"Konto");font.pixelSize:34;font.weight:Font.Bold;font.letterSpacing:-1}
                 KumareButton {
-                    anchors.right:parent.right;visible:!!win.player;enabled:!win.busy
+                    anchors.right:parent.right;visible:!!win.player&&!win.accounts.active;enabled:!win.busy
                     iconName:"refresh";size:14
                     text:win.task==="reload-appearance"?(win.english?"Refreshing…":"Odświeżam…"):(win.english?"Refresh":"Odśwież")
                     onClicked:win.call("reload-appearance",[])
@@ -622,82 +845,121 @@ import QtQuick.Controls as QQ
                 Loader {
                     id:accountView
                     Reveal {target:accountView;delay:95;distance:12}
-                    active:accountPanel.shown && !!win.player && !!win.look
+                    active:accountPanel.shown && !win.accounts.active && !!win.player && !!win.look
                     anchors.right:parent.right;y:60;height:accountInfo.height
                     width:Math.min(420,Math.round(parent.width*0.415))
                     sourceComponent:AccountPreview {profile:win.look;english:win.english}
                 }
                 LiquidGlass {
-                    id:accountInfo; property QtObject motionaccountInfo: KumareMotion { target:accountInfo; dx:16; dy:0; zoom:.015; lag:40;  };frosted:true
+                    id:accountInfo; property QtObject motionaccountInfo: KumareMotion { target:accountInfo; dx:16; dy:0; zoom:.015; lag:40;  };subtle:true
                     Reveal {target:accountInfo;delay:45;distance:10}
-                    y:60;width:parent.width-(win.player && win.look?accountView.width+14:0)
+                    y:60;width:parent.width-(win.player && !win.accounts.active && win.look?accountView.width+14:0)
                     height:parent.height-y-(win.engineNote?54:0)
-                    Rectangle {
-                        anchors.bottom:parent.bottom;anchors.left:parent.left;anchors.right:parent.right
-                        anchors.margins:accountPanel.inset
-                        visible:win.task!=="login" && parent.height-accountColumn.height-2*accountPanel.inset>height+10
-                        height:Math.max(70,keyHint.implicitHeight+24);radius:12;color:"#060606";border.color:"#232323"
-                        Glyph {x:16; anchors.verticalCenter:parent.verticalCenter; text:"shield_lock"; color:"#b2b2b2"; font.pixelSize:25}
-                        KumareText {
-                            id:keyHint;x:55;width:parent.width-x-14;anchors.verticalCenter:parent.verticalCenter
-                            text:win.remembered || (win.needsCode && win.rememberNext)
-                                ? (win.english?"kumare uses the system keyring to refresh your session. Signing out removes saved access.":"kumare używa systemowego magazynu kluczy do odnawiania sesji. Wylogowanie usuwa zapisany dostęp.")
-                                : (win.english?"This session ends when you close the launcher or your game access expires.":"Ta sesja wygaśnie po zamknięciu launchera lub po upływie czasu dostępu do gry.")
-                            font.pixelSize:13;color:"#c7c7c7";wrapMode:Text.WordWrap
-                        }
-                    }
                     radius:18
-                    Column {
-                        x:accountPanel.inset;y:x;width:parent.width-2*x;spacing:win.small?10:17
-                        id:accountColumn; property QtObject motionaccountColumn: KumareMotion { target:accountColumn; dx:0; dy:12; zoom:0; lag:75;  }
-                        Row {
-                            spacing:10
-                            PlayerFace {width:32;height:32;player:win.player;skin:win.look?.skin || ""}
-                            KumareText {text:win.player||(win.english?"Microsoft account":"Konto Microsoft");font.pixelSize:21;font.weight:Font.Bold;anchors.verticalCenter:parent.verticalCenter}
-                        }
-                        KumareText {
-                            width:parent.width;wrapMode:Text.WordWrap;lineHeight:1.12;color:"#cacaca";font.pixelSize:win.small?13:15
-                            text:win.player?(win.english?"Your Microsoft account is connected. You have access to Minecraft Java.":"Konto Microsoft jest połączone. Masz dostęp do Minecraft Java."):
-                                win.task==="refresh"?(win.english?"Refreshing Microsoft session…":"Odnawiam sesję Microsoft…"):
-                                win.remembered?(win.english?"This device remembers your account. Try reconnecting to Microsoft.":"Konto jest zapamiętane. Spróbuj ponownie połączyć się z Microsoft."):
-                                win.customApp?(win.english?"Enter the public ID of your Microsoft app approved for Minecraft Java.":"Podaj publiczny identyfikator swojej aplikacji Microsoft zatwierdzonej dla Minecraft Java."):
-                                (win.english?"Get a one-time code and enter it on the Microsoft website using your phone or this computer.":"Pobierz jednorazowy kod i wpisz go na stronie Microsoft. Możesz użyć telefonu lub tego komputera.")
-                        }
-                        QQ.TextField {
-    renderType: TextInput.NativeRendering; font.hintingPreference:Font.PreferVerticalHinting
-                            id:clientId;visible:win.customApp&&win.needsCode&&win.task!=="login";width:parent.width;height:43
-                            enabled:!win.busy;maximumLength:36;selectByMouse:true;leftPadding:12
-                            color:"white";placeholderText:(win.english?"Microsoft app ID (UUID)":"ID aplikacji Microsoft (UUID)");placeholderTextColor:"#a6a6a6"
-                            font.family:"Poppins";font.pixelSize:win.width<1000?13:15
-                            background:LiquidGlass {radius:12;focused:clientId.activeFocus}
-                            onAccepted:if(requestCode.enabled)requestCode.clicked()
-                        }
-                        Row {
-                            spacing:8
-                            KumareButton {
-                                id:requestCode; text:(win.english?"Sign in":"Zaloguj");iconName:"login";brand:true
-                                enabled:win.needsCode&&!win.busy&&(!win.customApp||!!clientId.text.trim())
-                                visible:win.needsCode&&win.task!=="login"
-                                onClicked:win.page=win.loginPage
+                    Flickable {
+                        anchors.fill:parent;anchors.margins:18;clip:true
+                        contentWidth:width;contentHeight:stack.height
+                        boundsBehavior:Flickable.StopAtBounds
+                        QQ.ScrollBar.vertical:QQ.ScrollBar {}
+                        Column {
+                            id:stack;width:parent.width-10;spacing:12
+                            component Caption: KumareText {width:parent.width;color:"#b5b5bc";wrapMode:Text.WordWrap;font.pixelSize:13}
+                            component Entry: Rectangle {
+                                id:entry
+                                required property string nick
+                                required property string keyId
+                                property bool local:false
+                                property bool owner:false
+                                readonly property bool current:owner?!win.accounts.active:local&&win.accounts.active===nick
+                                property bool confirm:false
+                                width:stack.width;height:54;radius:13;color:current?win.surface(0.26,0.83):win.surface(0.11,0.69)
+                                border.color:"transparent"
+                                PlayerFace {width:29;height:29;x:12;anchors.verticalCenter:parent.verticalCenter;player:entry.nick;skin:entry.owner?(win.look?.skin||""):""}
+                                KumareText {x:52;anchors.verticalCenter:parent.verticalCenter;width:actions.x-58;text:entry.nick;elide:Text.ElideRight;font.pixelSize:15;font.weight:Font.DemiBold}
+                                Row {
+                                    id:actions;anchors.right:parent.right;anchors.rightMargin:8;anchors.verticalCenter:parent.verticalCenter;spacing:5
+                                    KumareButton {
+                                        height:34;size:13;plain:entry.current;enabled:!entry.current&&!win.busy
+                                        text:entry.current?(win.english?"Active":"Aktywne"):(win.english?"Use":"Wybierz")
+                                        onClicked:win.call(entry.owner?"premium-use":entry.local?"offline-use":"premium-switch",[entry.keyId])
+                                    }
+                                    KumareButton {
+                                        visible:!entry.owner;enabled:!win.busy;height:34;plain:true;size:12
+                                        iconName:entry.confirm?"":"delete";iconSize:18
+                                        text:entry.confirm?(win.english?"Remove?":"Usunąć?"):""
+                                        tip:win.english?"Remove account":"Usuń konto"
+                                        onClicked:if(entry.confirm)win.call(entry.local?"offline-remove":"premium-forget",[entry.keyId]);else entry.confirm=true
+                                    }
+                                }
+                                Timer {running:entry.confirm;interval:3500;onTriggered:entry.confirm=false}
                             }
-                            KumareButton {
-                                text:win.customApp?(win.english?"Use mcauth3":"Użyj mcauth3"):(win.english?"Custom ID":"Własne ID");plain:true;size:14
-                                visible:win.needsCode&&win.task!=="login";enabled:!win.busy
-                                onClicked:{win.customApp=!win.customApp;win.engineNote="";win.engineError=false}
+                            Row {
+                                width:parent.width;spacing:6
+                                KumareText {text:"Premium";height:38;verticalAlignment:Text.AlignVCenter;font.pixelSize:19;font.weight:Font.Bold;width:parent.width-addPremium.width-signout.width-12}
+                                KumareButton {
+                                    id:addPremium;height:38;size:13;brand:true;iconName:"add";iconSize:17
+                                    text:win.english?"Add Premium":"Dodaj Premium"
+                                    enabled:!win.busy&&(!win.customApp||!!clientId.text.trim())
+                                    onClicked:{win.rememberNext=true;win.addingPremium=true;win.engineNote="";win.page=win.loginPage}
+                                }
+                                KumareButton {
+                                    id:signout;width:visible?38:0;height:38;iconName:"logout";iconSize:19
+                                    visible:!!win.player||win.remembered;enabled:!win.busy
+                                    tip:win.english?"Sign out of Premium":"Wyloguj z Premium"
+                                    onClicked:win.call("logout",[])
+                                }
                             }
-                            KumareButton {text:(win.english?"Reconnect":"Połącz ponownie");brand:true;visible:win.remembered&&!win.player;enabled:!win.busy;onClicked:win.call("refresh",[])}
-                            KumareButton {text:(win.english?"Sign out":"Wyloguj");iconName:"logout";visible:!!win.player||win.remembered;enabled:!win.busy;onClicked:win.call("logout")}
-                        }
-                        Rectangle {width:parent.width;height:1;color:"#272727";visible:win.task!=="login"}
-                        KumareText {
-                            visible:win.task!=="login"
-                            width:parent.width;wrapMode:Text.WordWrap;lineHeight:1.1;color:"#c7c7c7";font.pixelSize:win.small?13:14
-                            text:win.remembered?(win.english?"Your session refreshes automatically. Sign out to forget this account.":"Sesja odnawia się automatycznie. Kliknij Wyloguj, aby usunąć zapamiętane konto."):
-                                win.player?(win.english?"This account is active for this session only.":"Konto jest aktywne tylko w tej sesji."):
-                                (win.customApp?(win.english?"Only use an app you trust.":"Używaj tylko aplikacji, której ufasz."):(win.english?"Sign-in uses the public mcauth3 app registration.":"Logowanie korzysta z publicznej rejestracji mcauth3."))+
-                                (win.rememberNext?(win.english?" Microsoft will ask for permission to refresh your session.":" Microsoft poprosi o dostęp do odnawiania sesji."):(win.english?" Your account will not be saved.":" Konto nie zostanie zapisane."))
+                            Entry {visible:!!win.player;nick:win.accounts.premium||"";keyId:"";owner:true}
+                            Repeater {
+                                model:win.accounts.saved||[]
+                                Entry {required property var modelData;nick:modelData.name;keyId:modelData.key}
+                            }
+                            Caption {
+                                visible:!!win.player
+                                text:win.remembered?(win.english?"Saved on this device. Signing out removes the active Premium account.":"Zapisano na tym urządzeniu. Wylogowanie usuwa aktywne konto Premium."):(win.english?"Premium is active for this session only.":"Premium jest aktywne tylko w tej sesji.")
+                            }
+                            Row {
+                                spacing:8;visible:!win.player
+                                KumareButton {visible:win.remembered;enabled:!win.busy;text:win.english?"Reconnect":"Połącz ponownie";onClicked:win.call("refresh",[])}
+                                KumareButton {visible:win.needsCode;plain:true;size:13;text:win.customApp?(win.english?"Use mcauth3":"Użyj mcauth3"):(win.english?"Custom app ID":"Własne ID aplikacji");onClicked:win.customApp=!win.customApp}
+                            }
+                            QQ.TextField {
+                                id:clientId;visible:win.customApp&&win.needsCode;width:parent.width;height:42
+                                enabled:!win.busy;maximumLength:36;selectByMouse:true;leftPadding:12;color:"white"
+                                placeholderText:"Microsoft app ID (UUID)";placeholderTextColor:"#a6a6a6"
+                                background:LiquidGlass {radius:12;focused:clientId.activeFocus}
+                                onAccepted:if(addPremium.enabled)addPremium.clicked()
+                            }
+                            Rectangle {width:parent.width;height:1;color:"#303033"}
+                            KumareText {text:"Offline";font.pixelSize:19;font.weight:Font.Bold}
+                            Caption {
+                                text:!win.player?(win.english?"Sign in with Premium to unlock offline profiles.":"Zaloguj się na konto Premium, aby odblokować profile offline."):
+                                  (win.english?"Local names for singleplayer. Servers that verify accounts require Premium.":"Lokalne nicki do gry solo. Serwery z weryfikacją kont wymagają Premium.")
+                            }
+                            Row {
+                                width:parent.width;spacing:8;visible:!!win.player
+                                QQ.TextField {
+                                    id:nickField;width:parent.width-create.width-8;height:42;enabled:!win.busy
+                                    font.family:"Poppins";maximumLength:16;validator:RegularExpressionValidator {regularExpression:/[A-Za-z0-9_]{3,16}/}
+                                    leftPadding:12;color:"white";selectByMouse:true;font.pixelSize:14
+                                    placeholderText:win.english?"Nickname (3–16)":"Nick (3–16)";placeholderTextColor:"#a6a6a6"
+                                    background:LiquidGlass {radius:12;focused:nickField.activeFocus}
+                                    onAccepted:if(create.enabled)create.clicked()
+                                }
+                                KumareButton {
+                                    id:create;iconName:"add";size:13;height:42;iconSize:18
+                                    text:win.english?"Add offline":"Dodaj offline"
+                                    enabled:!!win.player&&!win.busy&&nickField.acceptableInput
+                                    onClicked:win.call("offline-add",[nickField.text])
+                                }
+                            }
+                            Repeater {
+                                model:win.player?(win.accounts.names||[]):[]
+                                Entry {required property string modelData;nick:modelData;keyId:nick;local:true}
+                            }
                         }
                     }
+
                 }
                 KumareText {
                     anchors.bottom:parent.bottom;height:50;width:parent.width;wrapMode:Text.WordWrap;maximumLineCount:2
@@ -706,7 +968,7 @@ import QtQuick.Controls as QQ
                 }
             }
             Rectangle {
-                anchors.horizontalCenter:parent.horizontalCenter; y:win.page===win.loginPage?10:9
+                anchors.horizontalCenter:parent.horizontalCenter; z:4;y:win.page===win.loginPage?10:9
                 color:"#fa090909";radius:12;width:Math.min(screen.width-40,toast.implicitWidth+40);height:45
                 opacity:win.note!==""?1:0;visible:opacity>0
                 Behavior on opacity {NumberAnimation{duration:150}}

@@ -21,9 +21,9 @@ Rectangle {
     }
     radius:18
     gradient:Gradient {
-        GradientStop {position:0;color:"#101010"}
-        GradientStop {position:0.74;color:"#030303"}
-        GradientStop {position:1;color:"#0b0b0b"}
+        GradientStop {position:0;color:Qt.alpha(Qt.tint("#0b0b0e",Qt.alpha(Window.window?.accent || "white",0.16)),0.65)}
+        GradientStop {position:0.74;color:Qt.alpha(Qt.tint("#0b0b0e",Qt.alpha(Window.window?.accent || "white",0.07)),0.6)}
+        GradientStop {position:1;color:Qt.alpha(Qt.tint("#0b0b0e",Qt.alpha(Window.window?.accent || "white",0.13)),0.6)}
     }
     KumareText {
         x:18;y:13;height:30;width:parent.width-77

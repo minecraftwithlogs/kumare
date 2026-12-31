@@ -49,9 +49,12 @@ public:
     Q_INVOKABLE void stop() {
         if (running()) { process.kill(); process.waitForFinished(2000); }
     }
-    Q_INVOKABLE void tap() {
+    Q_INVOKABLE void tap() { cue(0); }
+    Q_INVOKABLE void cue(int kind) {
+        static const char *names[] = {"art/tap.wav","art/hover.wav","art/open.wav","art/select.wav","art/launch.wav"};
+        if(kind<0 || kind>4)return;
 #ifdef Q_OS_WIN
-        const auto sound = QDir::toNativeSeparators(QDir::current().absoluteFilePath("art/tap.wav")).toStdWString();
+        const auto sound = QDir::toNativeSeparators(QDir::current().absoluteFilePath(QString::fromLatin1(names[kind]))).toStdWString();
         PlaySoundW(sound.c_str(), nullptr, SND_FILENAME | SND_ASYNC | SND_NODEFAULT);
 #endif
     }
@@ -95,3 +98,4 @@ extern "C" Q_DECL_EXPORT int kumare_run(int check) {
     return result;
 }
 #include "host.moc"
+
