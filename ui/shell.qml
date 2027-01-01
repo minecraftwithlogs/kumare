@@ -422,6 +422,11 @@ import QtQuick.Controls as QQ
             }
             Silk {
                 id:wall;anchors.fill:parent;launcher:win;immersive:true;corner:win.corner
+                TapHandler {
+                    enabled:win.animate&&preferences.motionMode!==0
+                    gesturePolicy:TapHandler.DragThreshold
+                    onTapped:(point,button)=>wall.drop(point.position.x,point.position.y)
+                }
                 visible:win.page!==win.loginPage
             }
             Rectangle {

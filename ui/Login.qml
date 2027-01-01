@@ -5,6 +5,7 @@ import QtQuick.Controls as QQ
 
 Item {
     id: login
+    function drop(x,y){if(launcher.animate&&x>backgroundArt.split)ripple.drop(x,y)}
     required property var launcher
     property alias play: primary
     property alias remember: remember
@@ -25,16 +26,36 @@ Item {
         ShaderEffect {
             id:ripple;anchors.fill:parent
             property vector2d pointer:Qt.vector2d(0,0)
-            property vector2d impact:Qt.vector2d(0,0)
-            property real age:1
+            property real formIndex:Math.max(0,Math.min(5,login.launcher.effects.wallpaper))
+            property real seconds:.75
+        property vector4d wave0:Qt.vector4d(0,0,-1,0)
+        property vector4d wave1:Qt.vector4d(0,0,-1,0)
+        property vector4d wave2:Qt.vector4d(0,0,-1,0)
+        property vector4d wave3:Qt.vector4d(0,0,-1,0)
+        property vector4d wave4:Qt.vector4d(0,0,-1,0)
+        property vector4d wave5:Qt.vector4d(0,0,-1,0)
+        function drop(x,y){
+            if(motion===0||width<1||height<1)return
+            for(let i=0;i<6;i++){
+                const name="wave"+i
+                if(seconds-this[name].z>=.82){
+                    this[name]=Qt.vector4d((x-width*.5)/height,y/height-.5,seconds,1)
+                    return
+                }
+            }
+        }
             property color pigment:login.launcher.rawColor
             property vector2d extent:Qt.vector2d(width,height)
             property real radius:launcher.corner
-            property real clockAngle:0
+            property real clockAngle:(seconds%16)*Math.PI/8
             property real split:.54
             property real motion:launcher.effects.motionMode===0?0:1
             fragmentShader:"art/ink.qsb"
-            NumberAnimation on clockAngle {from:0;to:6.283185307;duration:16500;loops:Animation.Infinite;running:login.visible&&login.launcher.animate&&ripple.motion>0}
+            FrameAnimation {
+                running:login.visible&&login.launcher.animate&&ripple.motion>0&&GraphicsInfo.api!==GraphicsInfo.Software
+                onTriggered:ripple.seconds+=Math.min(.05,frameTime)
+            }
+
         }
         Rectangle {
             visible:GraphicsInfo.api===GraphicsInfo.Software||ripple.status===ShaderEffect.Error
@@ -42,7 +63,13 @@ Item {
             Image {x:backgroundArt.split;width:parent.width-x;height:parent.height;source:"art/ink.png";fillMode:Image.PreserveAspectCrop;clip:true}
         }
     }
-    MouseArea {anchors.fill:parent;onPressed:launcher.startSystemMove()}
+    MouseArea {
+        anchors.fill:parent
+        onPressed:mouse=>{
+            login.drop(mouse.x,mouse.y)
+            launcher.startSystemMove()
+        }
+    }
     Row {
         id:windowControls
         anchors.right:parent.right;anchors.rightMargin:17; y:13;spacing:2

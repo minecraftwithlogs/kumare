@@ -13,9 +13,8 @@ public abstract class LarpBackdrop {
     @Inject(method="extractBackground", at=@At("HEAD"), cancellable=true)
     private void kumare$larpSilk(GuiGraphicsExtractor g,int mx,int my,float delta,CallbackInfo ci){
         Screen current=(Screen)(Object)this;
-        if(!kumare.LarpView.matches(current)||Minecraft.getInstance().level!=null)return;
-        Lake.silk(g,current.width,current.height,mx,my);
-        g.fill(0,0,current.width,current.height,0x35000000);
+        if(Minecraft.getInstance().level!=null||!kumare.LarpView.matches(current))return;
+        Lake.silk(g,current.width,current.height,mx,my,true);
         ci.cancel();
     }
 

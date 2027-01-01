@@ -4,12 +4,18 @@
 
 Download the ZIP of the main branch and extract the entire folder. Run `Assemble.cmd` from its root. It joins all eight parts in `installer/`, checks SHA-256 and writes `Kumare.exe` in the same folder. Launch it manually. Use a fresh folder if a previous copy already exists.
 
-**Kumare.exe** · 158,811,288 bytes  
-SHA-256 `9D7C028134D9B8EE5100A7D3DC6320EEDE324C8376ABB04318F2C7BC04064F1C`
+**Kumare.exe** · 158,522,086 bytes  
+SHA-256 `8FE6269DC630E84F674E2198DD1E12858EC1B477F90CEC149F18025C69FB4B9D`
+
+## First launch
+
+Kumare.exe is self-contained and includes Qt and Java 25. No previous Kumare install is required. Run it from a writable folder on Windows x64. Choose **Sign in with Microsoft** and follow the device code instructions in your browser. Internet access is required for sign-in and the first game download.
+
+The launcher extracts its runtime into `%LOCALAPPDATA%\KumareDesktop` and keeps accounts, worlds and profiles in `%LOCALAPPDATA%\Kumare`. Existing data is reused on subsequent starts. Do not share either directory.
 
 ## Interface
 
-The launcher includes accent colors, animated wallpapers, quick actions and menu sounds. The Minecraft 26.2 menu carries the selected theme into Options, Multiplayer and world selection. Its Larp compatibility layer replaces the menu panorama outside a loaded world.
+The 26.2 intro displays **kumare x larp** when Fabric loads Larp Client, or **kumare** otherwise. Click to continue. The launcher includes six animated wallpaper patterns, accent colors, animated wallpapers, quick actions and menu sounds. The Minecraft 26.2 menu carries the selected theme into Options, Multiplayer and world selection. Its Larp compatibility layer replaces the menu panorama outside a loaded world.
 
 The launcher sources are in `backend/`, `host/` and `ui/`. The standalone wrapper is in `portable/`. The changed 26.2 menu sources and shaders are in `ingame/26.2/`. The desktop build uses the packaged mods in `ui/ingame/dist/`.
 

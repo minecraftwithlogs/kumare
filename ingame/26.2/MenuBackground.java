@@ -26,6 +26,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(value=Screen.class, remap=false, priority=500)
 abstract class MenuBackground {
     @Unique private final ArrayList<AbstractWidget> kumare$controls=new ArrayList<>();
+    @Unique private static final Comparator<AbstractWidget> kumare$order=Comparator.comparingInt(AbstractWidget::getY).thenComparingInt(AbstractWidget::getX);
     @Unique private OptionsLayout kumare$layout;
     @Unique private int kumare$lastW,kumare$lastH;
     @Unique private long kumare$opened,kumare$lastFrame;
@@ -44,7 +45,9 @@ abstract class MenuBackground {
         if(items.isEmpty() || done==null)return;
         // A rebuild or resize restores Minecraft's positions. Sort by visual row,
         // since some versions visit the footer before the grid.
-        items.sort(Comparator.comparingInt(AbstractWidget::getY).thenComparingInt(AbstractWidget::getX));
+        for(int i=1;i<items.size();i++){
+            if(kumare$order.compare(items.get(i-1),items.get(i))>0){items.sort(kumare$order);break;}
+        }
         if(kumare$layout==null || kumare$lastW!=page.width || kumare$lastH!=page.height ||
            kumare$layout.rows!=(items.size()+1)/2){
             kumare$lastW=page.width;

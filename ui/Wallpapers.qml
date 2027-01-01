@@ -13,6 +13,7 @@ Grid {
         model:6
         QQ.AbstractButton {
             id:tile
+            readonly property string title:["Liquid","Vortex","Ripple","Silk","Bloom","Weave"][index]
             objectName:"wallpaper-"+index
             required property int index
             readonly property bool previewing:(hovered || visualFocus) && grid.launcher.animate
@@ -56,7 +57,7 @@ Grid {
                     }
                     Loader {
                         anchors.fill:parent
-                        opacity:grid.playing && GraphicsInfo.api!==GraphicsInfo.Software?1:0
+                        opacity:grid.inView && grid.visible && GraphicsInfo.api!==GraphicsInfo.Software?1:0
                         Behavior on opacity {NumberAnimation {duration:310;easing.type:Easing.InOutSine}}
                         active:opacity>0
                         scale:tile.previewing?1.07:1
@@ -66,9 +67,9 @@ Grid {
                         }
                     }
                     Rectangle {
-                        visible:tile.index===0
-                        x:9;y:9;width:65;height:26;radius:10;color:"#ad08090d"
-                        KumareText {text:"Liquid";font.pixelSize:12;anchors.centerIn:parent}
+                        visible:true
+                        x:9;y:9;width:nameLabel.implicitWidth+20;height:26;radius:10;color:"#ad08090d"
+                        KumareText {id:nameLabel;text:tile.title;font.pixelSize:12;anchors.centerIn:parent}
                     }
                     Rectangle {
                         anchors.right:parent.right;anchors.top:parent.top;anchors.margins:9

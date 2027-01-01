@@ -44,16 +44,19 @@ public final class Tide {
         return result;
     }
     static void draw(GuiGraphicsExtractor g,int w,int h,float dx,float dy,boolean animate){
-        int tick=animate?(int)((System.nanoTime()/1953125L)&8191L):0;
+        draw(g,w,h,dx,dy,animate,0);
+    }
+    static void draw(GuiGraphicsExtractor g,int w,int h,float dx,float dy,boolean animate,int shade){
+        long now=System.nanoTime();
+        int tick=animate?(int)((now/1953125L)&8191L):0;
         int u=tick&127,v=tick>>7;
         int width=w+42,height=h+42;
-        g.blit(LIQUID,MASK,-21+round(dx*19),-21+round(dy*15),u*16f*height-width*.5f,(v-.5f)*height,width,height,height,height,((255-style)<<24)|rgb);
+        int ox=-21+round(dx*19),oy=-21+round(dy*15);
+        int waves=Ripples.prepare(now,w,h,ox,oy,animate);
+        g.blit(LIQUID,waves>0?Ripples.MAP:MASK,ox,oy,u*16f*height-width*.5f,(v-.5f)*height,width,height,height,height,((255-style-shade-waves*32)<<24)|rgb);
     }
 
-    static final RenderPipeline RING=RenderPipeline.builder(GuiPipeline.kumare$textured())
-        .withLocation(Identifier.fromNamespaceAndPath("kumare","pipeline/ring"))
-        .withFragmentShader(Identifier.fromNamespaceAndPath("kumare","core/ring")).build();
-    private static final RenderPipeline SOFT=RenderPipeline.builder(GuiPipeline.kumare$textured())
+    static final RenderPipeline SOFT=RenderPipeline.builder(GuiPipeline.kumare$textured())
         .withLocation(Identifier.fromNamespaceAndPath("kumare","pipeline/soft"))
         .withFragmentShader(Identifier.fromNamespaceAndPath("kumare","core/soft")).build();
     public static void plate(GuiGraphicsExtractor g,int x,int y,int w,int h,int color){

@@ -20,50 +20,44 @@ public final class Lake {
     private static final int SILVER=0xDEDEDE, GLOW=0xE8E8E8;
 
     private static final RenderPipeline SILK=shader("core/silk");
-    private static long lastFrame, impactAt;
+    private static long lastFrame;
     private static float pointerX=.5f,pointerY=.5f;
-    private static final long WAVE_NS=720_000_000L;
 
+
+    // Resolve shared screen classes before the first navigation click.
+    static void prepareMenus(){ LarpView.prepare(); }
     public static void press(double x,double y,int w,int h){
         if(w<=0 || h<=0)return;
         MenuAudio.ripple();
         if(!enabled())return;
-        impactAt=System.nanoTime();
-        pointerX=clamp((float)x/w,0,1);
-        pointerY=clamp((float)y/h,0,1);
+        Ripples.add((float)x/w,(float)y/h,System.nanoTime());
     }
 
-    // Negative UV tiles encode the filtered pointer. Hold the wave origin
-    // through screen changes so a click continues into the next menu.
     public static void silk(GuiGraphicsExtractor g,int w,int h,int mx,int my) {
+        silk(g,w,h,mx,my,false);
+    }
+    public static void silk(GuiGraphicsExtractor g,int w,int h,int mx,int my,boolean larp) {
         long now=System.nanoTime();
         double dt=clamp((now-lastFrame)*1e-9,0,.05);
         lastFrame=now;
         boolean moving=enabled();
-        float age=moving && impactAt!=0 ? clamp((float)(now-impactAt)/WAVE_NS,0,1) : 1;
         if(!moving){
             pointerX=pointerY=.5f;
-            impactAt=0;
-        }else if(age>=1 && mx>=0 && my>=0 && w>0 && h>0){
+
+        }else if(mx>=0 && my>=0 && w>0 && h>0){
             pointerX=follow(pointerX,clamp((float)mx/w,0,1),7,dt);
             pointerY=follow(pointerY,clamp((float)my/h,0,1),7,dt);
         }
         if(w<=0||h<=0)return;
         float dx=pointerX-.5f,dy=pointerY-.5f;
-        if(!Tide.valley)Tide.draw(g,w,h,dx,dy,moving);
+        if(!Tide.valley)Tide.draw(g,w,h,dx,dy,moving,larp?16:8);
         else {
             int vw=max(w+42,round(h*1.78f)+42),vh=round(vw/1.777f);
             Ui.image(g,Ui.texture("valley"),round((w-vw)*.78f+dx*19),(h-vh)/3+round(dy*15),vw,vh,0xffdddddf);
+            g.fill(0,0,w,h,larp?0x75040609:0x51060910);
         }
-        g.fill(0,0,w,h,0x51060910);
-        if(age<1){
-            int span=round((.08f+.73f*age)*h);
-            int cx=round(pointerX*w),cy=round(pointerY*h);
-            g.blit(Tide.RING,FOG,cx-span/2,cy-span/2,0f,0f,span,span,span,span,
-                (round(108*(1-age)*(1-age))<<24)|(Tide.accent&0xffffff));
-        }
+        if(Tide.valley)Ripples.valley(g,w,h);
     }
-
     private static int phase() {
         int tick=enabled() ? (int)((long)(System.nanoTime()*5.12e-7)&8191) : 0;
         // 13 bits at 512 steps per second leave three bits for the palette.

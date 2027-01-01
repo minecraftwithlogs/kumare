@@ -10,17 +10,9 @@ Item {
     property real corner: 24
     property bool preview:false
     property int style: Math.max(0,Math.min(5,launcher.effects.wallpaper))
-    readonly property bool software: GraphicsInfo.api===GraphicsInfo.Software || (style===0?inkSurface.status:surface.status)===ShaderEffect.Error
+    readonly property bool software: GraphicsInfo.api===GraphicsInfo.Software || inkSurface.status===ShaderEffect.Error
     property real seconds: .75
-    property real waveAge:1
-    property vector2d waveCenter:Qt.vector2d(0,0)
-    TapHandler {
-        enabled:!silk.preview && silk.launcher.animate
-        onTapped:(point,button)=>{
-            silk.waveCenter=Qt.vector2d((point.position.x-silk.width/2)/silk.height,point.position.y/silk.height-.5)
-            silk.waveAge=0
-        }
-    }
+    function drop(x,y){if(!preview&&!software&&launcher.animate)inkSurface.drop(x,y)}
     property real dx: 0
     property real dy: 0
     HoverHandler {id: hover}
@@ -32,8 +24,8 @@ Item {
             const pt=hover.point.position
             silk.dx+=f*((hover.hovered?(pt.x-silk.width/2)/Math.max(1,silk.height):0)-silk.dx)
             silk.dy+=f*((hover.hovered?pt.y/Math.max(1,silk.height)-.5:0)-silk.dy)
-            silk.seconds=(silk.seconds+dt)%16
-            silk.waveAge=Math.min(1,silk.waveAge+dt/.82)
+            silk.seconds+=dt
+
         }
     }
     Timer {
@@ -43,33 +35,33 @@ Item {
     }
     ShaderEffect {
         id:inkSurface
-        anchors.fill:parent;visible:silk.style===0&&!silk.software
+        anchors.fill:parent;visible:!silk.software
         property vector2d pointer:Qt.vector2d(silk.dx,silk.dy)
-        property vector2d impact:silk.waveCenter
-        property real age:silk.waveAge
+        property real formIndex:silk.style
+        property real seconds:silk.seconds
+        property vector4d wave0:Qt.vector4d(0,0,-1,0)
+        property vector4d wave1:Qt.vector4d(0,0,-1,0)
+        property vector4d wave2:Qt.vector4d(0,0,-1,0)
+        property vector4d wave3:Qt.vector4d(0,0,-1,0)
+        property vector4d wave4:Qt.vector4d(0,0,-1,0)
+        property vector4d wave5:Qt.vector4d(0,0,-1,0)
+        function drop(x,y){
+            if(motion===0||width<1||height<1)return
+            for(let i=0;i<6;i++){
+                const name="wave"+i
+                if(seconds-this[name].z>=.82){
+                    this[name]=Qt.vector4d((x-width*.5)/height,y/height-.5,seconds,1)
+                    return
+                }
+            }
+        }
         property color pigment:silk.launcher.rawColor
         property vector2d extent:Qt.vector2d(width,height)
         property real radius:silk.corner
-        property real clockAngle:silk.seconds*Math.PI/8
+        property real clockAngle:(silk.seconds%16)*Math.PI/8
         property real split:0
         property real motion:silk.launcher.effects.motionMode===0?0:1
         fragmentShader:"art/ink.qsb"
-    }
-    ShaderEffect {
-        id:surface
-        anchors.fill:parent
-        visible:!silk.software&&silk.style!==0
-        property color accent:silk.launcher.rawColor
-        property real phase: silk.seconds*Math.PI/8
-        property vector2d impact:silk.waveCenter
-        property real age:silk.waveAge
-        property real angle: [-.628,.19,0,.42,-.08,.48][silk.style]
-        property real style: silk.style
-        property vector2d resolution: Qt.vector2d(width,Math.max(1,height))
-        property vector2d pointer: Qt.vector2d(silk.dx,silk.dy)
-        property real corner: silk.corner
-        property real sidePanel: silk.preview?2:silk.sidePanel?1:0
-        fragmentShader:"art/silk/silk.frag.qsb"
     }
     Loader {
         anchors.fill:parent

@@ -21,12 +21,15 @@ import net.minecraft.resources.Identifier;
 
 public final class Menu {
     private static final Intro INTRO = new Intro();
+    static { Lake.prepareMenus(); }
 
     private final List<AbstractWidget> hidden = new ArrayList<>();
     private final List<AbstractWidget> tools = new ArrayList<>();
     private final boolean[] over=new boolean[16];
     private final float[] hover=new float[16];
     private float unit,pixelUnit;
+    private int layoutW,layoutH,layoutScale;
+    private static final Comparator<AbstractWidget> ACTION_ORDER=Comparator.comparingInt(Menu::action);
     private final org.joml.Matrix3x2f projection=new org.joml.Matrix3x2f();
     private int total,high;
     private int mouseX, mouseY, selected, hintX, hintY;
@@ -37,7 +40,7 @@ public final class Menu {
     private float arrival;
     private long opened;
     private final long[] entered=new long[16];
-    private float focusX,focusY;
+    private float focusX,focusY,brandHover;
     private double age;
     private static final Identifier[] SIDE={texture("side0"),texture("side1"),texture("side2"),texture("side3"),texture("side4"),texture("side5")};
     private static final Identifier[] LETTER={texture("chrome0"),texture("chrome1"),texture("chrome2"),texture("chrome3"),texture("chrome4"),texture("chrome5")};
@@ -743,8 +746,6 @@ public final class Menu {
 
     // Match translation keys, so changing the game language never changes an action.
     private static int action(AbstractWidget button) {
-        if(button.getMessage().getString().strip().toLowerCase(java.util.Locale.ROOT).startsWith("larp"))return 13;
-        if(button.getMessage().getString().equals(ModManager.TITLE))return 15;
         String key = button.getMessage().getContents() instanceof TranslatableContents t ? t.getKey() : "";
         return switch (key) {
             case "title.credits" -> -1;
@@ -757,7 +758,12 @@ public final class Menu {
             case "options.accessibility", "accessibility.onboarding.accessibility.button" -> 7;
             case "menu.options" -> 8;
             case "menu.quit" -> 9;
-            default -> key.startsWith("modmenu.") || button.getClass().getName().startsWith("com.terraformersmc.modmenu.") ? 4 : 10;
+            default -> {
+                String text=button.getMessage().getString().strip();
+                if(text.regionMatches(true,0,"larp",0,4))yield 13;
+                if(text.equals(ModManager.TITLE))yield 15;
+                yield key.startsWith("modmenu.") || button.getClass().getName().startsWith("com.terraformersmc.modmenu.") ? 4 : 10;
+            }
         };
     }
 
@@ -776,7 +782,7 @@ public final class Menu {
         animate=enabled();
         dt=previous==0 ? 0 : min(.1,(now-previous)*1e-9);
         if(previous==0 || now-previous>400_000_000L){
-            opened=0;volley=shock=recall=-10;java.util.Arrays.fill(power,0);java.util.Arrays.fill(crack,-5);
+            brandHover=0;opened=0;volley=shock=recall=-10;java.util.Arrays.fill(power,0);java.util.Arrays.fill(crack,-5);
         }
         previous=now;
         if (!INTRO.ready()) {
@@ -807,7 +813,9 @@ public final class Menu {
     // Keep Minecraft's native hit areas in GUI coordinates, including at non-integer scales.
     private boolean place(AbstractWidget b, int x, int y, int w, int h) {
         int left = Math.round(x*unit), top = Math.round(y*unit);
-        b.setRectangle(Math.round((x+w)*unit)-left, Math.round((y+h)*unit)-top, left, top);
+        int width=round((x+w)*unit)-left,height=round((y+h)*unit)-top;
+        if(b.getX()!=left||b.getY()!=top||b.getWidth()!=width||b.getHeight()!=height)
+            b.setRectangle(width,height,left,top);
         return (b.isMouseOver(mouseX, mouseY) || b.isFocused()) && b.active;
     }
 
@@ -820,17 +828,18 @@ public final class Menu {
     private void tool(GuiGraphicsExtractor g, AbstractWidget b, int cx, int cy, int hintAt, int step) {
         int id=action(b);
         if (id==-1) id=12;
-        int size=min(50,step);
-        boolean hot=place(b,cx-size/2,cy-25,size,50);
+        int size=min(60,step);
+        boolean hot=place(b,cx-size/2,cy-30,size,60);
         float k=transition(id,hot);
         if(hot) describe(b,cx,hintAt);
-        int color=!b.active ? 0xFF777777 : gray(206+49*k);
+        int color=!b.active ? 0xFF777777 : Tide.tint(0xffdedfea,Tide.accent,k);
         double lift=animate ? hover[id] : 0;
-        double enter=reveal(.07+.14*cx/total);
+        double enter=reveal(.19+.042*(cx-(total/2-2*step))/step);
+        double wave=animate?sin(age*2.35-cx*.013):0;
         g.pose().pushMatrix();
-        g.pose().translate(0,(float)(10*(1-enter)-3.5*lift));
+        g.pose().translate(0,(float)(17*(1-enter)-4.5*lift+1.35*wave));
         layer(g,HALO,cx,cy,62,55,.26*lift);
-        pivot(g,cx,cy,(.72+.28*enter)*(1+.15*lift),id==8 ? .72*lift : 0);
+        pivot(g,cx,cy,(.72+.28*enter)*(1+.15*lift),(id%2==0?1:-1)*.13*lift+.10*(enter-1));
         icon(g,id,cx,cy,id==12?24:29,color);
         g.pose().popMatrix();
         g.pose().popMatrix();
@@ -909,32 +918,45 @@ public final class Menu {
                 default -> tools.add(button);
             }
         }
-        tools.sort(Comparator.comparingInt(Menu::action));
+        if(tools.size()>1)tools.sort(ACTION_ORDER);
 
-        unit=min(screen.height/1080f,screen.width/1150f);
-        pixelUnit=unit*Minecraft.getInstance().getWindow().getGuiScale();
-        total=round(screen.width/unit); high=round(screen.height/unit);
-        g.pose().pushMatrix();g.pose().scale(unit,unit);
-        int x=round(total*.054f), y=high/2-24;
-        int w=max(total+42,round(high*1.78f)+42),h=round(w/1.777f);
-        if(!Tide.valley)Tide.draw(g,total,high,focusX,focusY,animate);
-        else image(g,VALLEY,round((total-w)*.78f+focusX*19),(high-h)/3+round(focusY*15),w,h,0xffdddddf);
-        image(g,VEIL,0,0,total,high,WHITE);
-        if(animate)for(int i=1;i<=27;i++){
-            double t=age*(.13+i%4*.026)+i*31.7;
-            layer(g,GLINT,total*(.48+.49*abs(sin(i*12.4)))+sin(t)*34,high*(.65+.24*cos(i*2.7))+cos(t)*48,11+i%6,11+i%6,.28+.23*sin(t*3));
+        // Window already resolved Auto and the minimum GUI dimensions.
+        int scale=max(1,Minecraft.getInstance().getWindow().getGuiScale());
+        if(screen.width<=0||screen.height<=0)return;
+        if(layoutW!=screen.width||layoutH!=screen.height||layoutScale!=scale){
+            layoutW=screen.width;layoutH=screen.height;layoutScale=scale;
+            unit=MenuSizing.unit(layoutW,layoutH,scale);
+            pixelUnit=unit*scale;
+            total=round(layoutW/unit);high=round(layoutH/unit);
         }
-        icon(g,11,x+10,81,22,Tide.accent);
-        label(screen,g,"K U M A R E",x+37,81,18,235,WHITE,false);
-        label(screen,g,"Minecraft",total-x-175,81,19,175,0xffccd5ed,true);
-        int lift=round(20*(1-reveal(.03)));
-        label(screen,g,"Welcome to",x,y-145+lift,26,480,Tide.accent,false);
-        label(screen,g,"Kumare Client",x-2,y-86+lift,61,570,WHITE,false);
-        boolean demo=multiplayer!=null&&action(multiplayer)==3;
-        row(screen,g,demo?play:multiplayer,x,y,432,demo?"Play demo":"Multiplayer",true,0);
-        row(screen,g,demo?multiplayer:play,x,y+74,432,demo?"Reset demo":"Singleplayer",false,1);
-        row(screen,g,settings,x,y+148,210,"Options",false,2);
-        row(screen,g,quit,x+222,y+148,210,"Quit",false,2);
+        // Keep wallpaper projection independent of the menu zoom.
+        float bg=screen.height/1080f;
+        int view=max(1,round(screen.width/bg));
+        g.pose().pushMatrix();g.pose().scale(bg,bg);
+        if(!Tide.valley)Tide.draw(g,view,1080,focusX,focusY,animate);
+        else {
+            int w=max(view+42,1996),h=round(w/1.777f);
+            image(g,VALLEY,round((view-w)*.78f+focusX*19),(1080-h)/3+round(focusY*15),w,h,0xffdddddf);
+            g.fill(0,0,view+1,1081,0x64030609);
+            Ripples.valley(g,view,1080);
+        }
+        g.pose().popMatrix();
+        g.pose().pushMatrix();g.pose().scale(unit,unit);
+        int mid=total/2;
+        int edge=min(round(total*.035f),65),head=62;
+        double markIn=reveal(.03);
+        pivot(g,edge+26,head,.78+.22*markIn,(markIn-1)*.20);
+        badge(g,LN_PEAK,edge,head,0xffeeeeef);
+        g.pose().popMatrix();
+        if(quit!=null){
+            boolean hot=place(quit,total-edge-64,head-32,64,64);
+            float k=transition(9,hot);
+            if(hot)describe(quit,total-edge-32,head+62);
+            if(k>.01)Tide.plate(g,total-edge-58,head-26,52,52,round(46*k)<<24|0xff8178);
+            pivot(g,total-edge-32,head,animate?1+.11*k:1,animate?-.18*k:0);
+            center(g,LN_POWER,total-edge-32,head,Tide.tint(WHITE,0xffff8178,k));
+            g.pose().popMatrix();
+        }
         if(larp!=null&&PLAYER_CTOR!=null){
             if(profileButton==null)profileButton=net.minecraft.client.gui.components.Button.builder(
                 net.minecraft.network.chat.Component.literal("Profile"),
@@ -942,17 +964,45 @@ public final class Menu {
             if(!screen.children().contains(profileButton))net.fabricmc.fabric.api.client.screen.v1.Screens.getWidgets(screen).add(profileButton);
             profileButton.visible=true;
             profileButton.active=larp.active;
-            row(screen,g,larp,x,y+222,210,"Larp Client",false,3);
-            row(screen,g,profileButton,x+222,y+222,210,"Profile",false,3);
-        }else{
-            if(profileButton!=null)profileButton.visible=false;
-            row(screen,g,larp,x,y+222,432,"Larp Client",false,3);
-        }
-        int count=tools.size(),step=min(69,432/max(1,count+1)),base=high-134;
-        for(int i=0;i<count;i++)tool(g,tools.get(i),x+23+i*step,base,base-56,step);
-        if(credits!=null)tool(g,credits,x+23+count*step,base,base-56,step);
 
-        label(screen,g,"kumare.lol",x,base+58,18,240,0xffccd4ea,false);
+        }else if(profileButton!=null)profileButton.visible=false;
+        boolean demo=multiplayer!=null&&action(multiplayer)==3;
+        boolean profile=larp!=null&&PLAYER_CTOR!=null;
+        int y=high/2-(profile?83:47),left=mid-192;
+        int logoY=y-94;
+        double intro=reveal(.01);
+        boolean near=abs(mouseX/unit-mid)<202&&abs(mouseY/unit-logoY)<50;
+        brandHover=animate?follow(brandHover,near?1:0,10,dt):0;
+        float drift=animate?(float)(sin(age*1.72)*3.2)-brandHover*4:0;
+        float lean=animate?focusX*.024f:0;
+        pivot(g,mid,logoY,.84+.16*intro+.034*brandHover,lean+(intro-1)*.046);
+        g.pose().translate(9*focusX,drift+6*focusY+(float)(26*(1-intro)));
+        if(animate){
+            layer(g,HALO,mid,logoY,492,161,.095+.045*sin(age*1.72)+.14*brandHover,Tide.accent);
+            for(int i=0;i<12;i++){
+                double phase=(age*(.145+.016*(i%3))+i*.618)%1;
+                double x=mid+(i%2==0?1:-1)*(176+(i%6)*17+10*sin(phase*6.28+i));
+                double opacity=sin(PI*phase);
+                layer(g,GLINT,x,logoY+75-174*phase,12+i%4*3,12+i%4*3,opacity*opacity*(.44+.25*brandHover),Tide.accent);
+            }
+        }
+        int time=animate?(int)(age*348+320+brandHover*125)&2047:0;
+        int sweep=(time>>3)<<16|(time&7)<<8;
+        g.blit(TYPE,LN_BRAND.tex,mid-194,logoY-39,-776f,0f,388,78,388,78,0xff000000|sweep|round(brandHover*255));
+        g.pose().popMatrix();
+        boolean primary=demo||multiplayer==null||multiplayer.active;
+        actionRow(g,demo?play:multiplayer,left,y,384,demo?LN_PLAY:LN_MULTI,primary,0);
+        actionRow(g,demo?multiplayer:play,left,y+84,384,demo?LN_RESET:LN_SOLO,!primary,1);
+        actionRow(g,settings,left,y+168,larp==null||profile?384:186,LN_OPTIONS,false,2);
+        if(larp!=null){
+            actionRow(g,larp,profile?left:left+198,y+(profile?240:168),186,LN_LARP,false,profile?3:2);
+            if(profile)actionRow(g,profileButton,left+198,y+240,186,LN_PROFILE,false,3);
+        }
+        int count=tools.size()+(credits==null?0:1),step=min(67,(total-2*edge-280)/max(1,count)),base=high-71;
+        int first=mid-(count-1)*step/2;
+        for(int i=0;i<tools.size();i++)tool(g,tools.get(i),first+i*step,base,high<830?base+46:base-64,step);
+        if(credits!=null)tool(g,credits,first+tools.size()*step,base,high<830?base+46:base-64,step);
+        badge(g,LN_SITE,edge+8,base,0xffb5b5bc);
         if (hint!=null && INTRO.ready()) {
             float progress=hover[selected];
             g.pose().pushMatrix();
@@ -967,18 +1017,81 @@ public final class Menu {
         // valley ready
     }
     private static final Identifier VALLEY=texture("valley"),VEIL=texture("veil");
-    private void row(TitleScreen screen,GuiGraphicsExtractor g,AbstractWidget b,int x,int y,int width,String title,boolean primary,int order){
+
+    private static final com.mojang.blaze3d.pipeline.RenderPipeline TYPE=com.mojang.blaze3d.pipeline.RenderPipeline.builder(kumare.mixin.GuiPipeline.kumare$textured())
+        .withLocation(Identifier.fromNamespaceAndPath("kumare","pipeline/menu_type"))
+        .withFragmentShader(Identifier.fromNamespaceAndPath("kumare","core/menu_type")).build();
+    private record Badge(Identifier tex,int w,int h){}
+    private static final Badge LN_BRAND=new Badge(texture("ln_brand"),128,26);
+    private static final Badge LN_TITLE=new Badge(texture("ln_title"),524,92);
+    private static final Badge LN_TAG=new Badge(texture("ln_tag"),125,12);
+    private static final Badge LN_HOME=new Badge(texture("ln_home"),61,15);
+    private static final Badge LN_OPTIONS=new Badge(texture("ln_options"),81,22);
+    private static final Badge LN_LARP=new Badge(texture("ln_larp"),111,22);
+    private static final Badge LN_PROFILE=new Badge(texture("ln_profile"),64,17);
+    private static final Badge LN_MULTI=new Badge(texture("ln_multi"),154,29);
+    private static final Badge LN_SOLO=new Badge(texture("ln_solo"),171,29);
+    private static final Badge LN_PLAY=new Badge(texture("ln_play"),143,27);
+    private static final Badge LN_RESET=new Badge(texture("ln_reset"),160,20);
+    private static final Badge LN_SITE=new Badge(texture("ln_site"),103,15);
+    private static final Badge LN_PEAK=new Badge(texture("ln_peak"),53,53);
+    private static final Badge LN_DOT=new Badge(texture("ln_dot"),10,10);
+    private static final Badge LN_CUBE=new Badge(texture("ln_cube"),19,20);
+    private static final Badge LN_GLOBE=new Badge(texture("ln_globe"),26,26);
+    private static final Badge LN_PLAYICON=new Badge(texture("ln_playicon"),16,20);
+    private static final Badge LN_POWER=new Badge(texture("ln_power"),25,25);
+    private static final Badge LN_RESETICON=new Badge(texture("ln_reseticon"),23,27);
+    private static void badge(GuiGraphicsExtractor g,Badge item,int x,int cy,int tint){
+        if(cy<125)g.blit(TYPE,item.tex,x,cy-item.h/2+2,0f,0f,item.w,item.h,item.w,item.h,0x77000000);
+        g.blit(TYPE,item.tex,x,cy-item.h/2,0f,0f,item.w,item.h,item.w,item.h,Transit.tone(tint));
+    }
+    private static void center(GuiGraphicsExtractor g,Badge item,int cx,int cy,int tint){
+        badge(g,item,cx-item.w/2,cy,tint);
+    }
+
+    private void actionRow(GuiGraphicsExtractor g,AbstractWidget b,int x,int y,int width,Badge title,boolean primary,int order){
         if(b==null)return;
         int id=b==profileButton?14:action(b);
-        x-=round(25*(1-reveal(.04+.045*order)));
-        float k=transition(id,place(b,x,y,width,62));
-        int ink=b.active?(primary?0xff0a0c12:WHITE):0xff9ca1b3;
-        Tide.plate(g,x,y,width,62,Tide.surface(b.active,primary,k));
-        int cx=x+33+round(k*3),cy=y+31;
-        int glyph=primary||!b.active?ink:Tide.tint(Tide.accent,WHITE,.38f);
-        if(id==13||id==14)image(g,id==13?SLIDERS:PERSON,cx-12,cy-12,24,24,glyph);
-        else icon(g,id==0?11:id==1?15:id,cx,cy,24,glyph);
-        label(screen,g,title,cx+27,cy,21,width-95,ink,false);
-        if(order<2&&b.active)icon(g,29,x+width-32+round(5*k),cy,20,ink);
+        int height=order<2?72:60;
+        double delay=.04+.051*order+(x>total/2?.045:0);
+        float enter=reveal(delay);
+        y+=round(32*(1-enter));
+        float k=transition(id,place(b,x,y,width,height));
+        int ink=!b.active?0xff96969c:primary?0xff101014:WHITE;
+        int surface=!b.active?0xa117171a:primary?Tide.tint(Tide.accent,WHITE,.38f*k):
+            Tide.tint(order<2?0xf028282c:0xdb1c1c20,Tide.accent,.13f*k);
+        int cy=y+height/2;
+        float lift=animate?k:0;
+        double since=(previous-entered[id])*1e-9;
+        float beat=animate&&since<.48&&since>=0?(float)sin(PI*since/.48)*lift:0;
+        pivot(g,x+width/2,cy,.958+.042*enter,0);
+
+        double shine=-1;
+        if(animate&&b.active){
+            if(lift>.02&&since<.55)shine=since/.55;
+            else if(age>delay&&age<delay+.66)shine=(age-delay)/.66;
+            if(primary||lift>.025)layer(g,HALO,x+width/2,cy+4,width*1.29,height*1.8,
+                (primary?.12+.037*sin(age*2.3):0)+.16*lift,Tide.accent);
+        }
+        if(shine>=0&&shine<=1){
+            int offset=2+round(smooth(shine)*192);
+            g.blit(Tide.SOFT,LN_DOT.tex,x,y,(float)(width*offset),0f,width,height,width,height,surface);
+        }else Tide.plate(g,x,y,width,height,surface);
+        if(order<2){
+            Badge glyph=id==1?LN_GLOBE:id==3?LN_RESETICON:LN_PLAYICON;
+            pivot(g,x+41,cy,1+.11*beat,(id==1?-.22:.10)*beat);
+            center(g,glyph,x+41,cy,ink);
+            g.pose().popMatrix();
+            badge(g,title,x+76+round(lift*4),cy,ink);
+            icon(g,29,x+width-36+round(5*lift+3*beat),cy,22,ink);
+        }else{
+            int tx=x+(width-title.w+34)/2;
+            pivot(g,tx-24,cy,1+.1*beat,id==8?.84*lift:-.17*beat);
+            if(id==8)icon(g,8,tx-24,cy,24,ink);
+            else image(g,id==13?SLIDERS:PERSON,tx-35,cy-11,22,22,ink);
+            g.pose().popMatrix();
+            badge(g,title,tx,cy,ink);
+        }
+        g.pose().popMatrix();
     }
 }

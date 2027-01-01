@@ -30,6 +30,10 @@ abstract class BrowserScreen extends Screen {
     @Unique private BrowserLayout kumare$layout;
     @Unique private int kumare$w, kumare$h, kumare$count, kumare$maxWorlds;
 
+    @Unique private static void kumare$bounds(AbstractWidget b,int w,int h,int x,int y){
+        if(b.getX()!=x||b.getY()!=y||b.getWidth()!=w||b.getHeight()!=h)b.setRectangle(w,h,x,y);
+    }
+
     @Unique private void kumare$place(AbstractWidget widget,BrowserLayout layout) {
         if (widget instanceof AbstractSelectionList<?> list) {
             int w=layout.span+16, x=layout.left-8;
@@ -41,16 +45,16 @@ abstract class BrowserScreen extends Screen {
         if (widget instanceof EditBox && layout.worlds) {
             if (widget.getX()!=layout.left || widget.getY()!=layout.top+39 ||
                     widget.getWidth()!=layout.span || widget.getHeight()!=22)
-                widget.setRectangle(layout.span,22,layout.left,layout.top+39);
+                kumare$bounds(widget,layout.span,22,layout.left,layout.top+39);
             return;
         }
         String key=widget.getMessage().getContents() instanceof TranslatableContents t ? t.getKey() : "";
         if (!layout.worlds && (key.startsWith("opsec.") || widget.getMessage().getString().equalsIgnoreCase("OpSec"))) {
-            widget.setRectangle(54,22,layout.left+layout.span-126,layout.top+5);
+            kumare$bounds(widget,54,22,layout.left+layout.span-126,layout.top+5);
             return;
         }
         if (key.equals("gui.via_button")) {
-            widget.setRectangle(66,22,layout.left+layout.span-66,layout.top+5);
+            kumare$bounds(widget,66,22,layout.left+layout.span-66,layout.top+5);
             return;
         }
         int index=switch (key) {
@@ -67,7 +71,7 @@ abstract class BrowserScreen extends Screen {
         boolean main=index<3;
         int count=main ? (layout.worlds?2:3) : 4;
         int col=main ? index : index-3;
-        widget.setRectangle(layout.size(col,count),main?26:22,layout.start(col,count),main?layout.actions:layout.tools);
+        kumare$bounds(widget,layout.size(col,count),main?26:22,layout.start(col,count),main?layout.actions:layout.tools);
     }
 
     @Override public void extractRenderState(GuiGraphicsExtractor g,int mx,int my,float delta) {
